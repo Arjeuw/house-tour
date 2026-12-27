@@ -124,6 +124,22 @@ $('viewer').addEventListener('close', () => { player.enabled = true; $('photo').
 $('viewer').addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(at - 1); if (e.key === 'ArrowRight') show(at + 1); });
 { let sx = 0; $('viewer').addEventListener('pointerdown', (e) => (sx = e.clientX)); $('viewer').addEventListener('pointerup', (e) => { const d = e.clientX - sx; if (Math.abs(d) > 50) show(at - Math.sign(d)); }); }
 document.querySelectorAll('#floors button').forEach((b) => (b.onclick = () => { goFloor(b.dataset.floor); b.blur(); }));
+// ---------- full screen ----------
+// The whole page goes full screen, so the map, thumb pad and photo viewer keep working. iPhones do not offer this
+// to web pages, so the button stays hidden there. Adding the page to the home screen gives the same result.
+{
+  const page = document.documentElement, b = $('full'), now = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const open = page.requestFullscreen || page.webkitRequestFullscreen, close = document.exitFullscreen || document.webkitExitFullscreen;
+  if (open && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    b.hidden = false;
+    const swap = () => Promise.resolve(now() ? close.call(document) : open.call(page, { navigationUI: 'hide' })).catch(() => {});
+    b.onclick = () => { b.blur(); swap(); };
+    // On a laptop the mouse is held by the view while walking, so F does the same
+    addEventListener('keydown', (e) => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && player.enabled) swap(); });
+    const show = () => { const on = !!now(); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.title = on ? 'Leave full screen' : 'Full screen'; setTimeout(resize, 120); };
+    document.addEventListener('fullscreenchange', show); document.addEventListener('webkitfullscreenchange', show);
+  }
+}
 $('start').onclick = () => { $('intro').hidden = true; document.body.classList.add('walking'); player.enabled = true; if (!touch) canvas.requestPointerLock?.()?.catch?.(() => {}); };
 
 // ---------- run ----------
