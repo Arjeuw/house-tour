@@ -1,0 +1,221 @@
+// Procedural surfaces. Each one is computed once at start-up and gives three matching maps:
+// colour, normal (from a height field) and roughness. No image files are used.
+// Patterns and colours are matched by eye to the owner's photos named beside each surface.
+import * as THREE from 'three';
+
+const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+const step = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const ridge = (t) => { const f = t - Math.floor(t); return 1 - Math.abs(f * 2 - 1); };   // 1 on each line, 0 between
+export const rng = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+class Surface {
+  constructor(W, H, seed) {
+    Object.assign(this, { W, H, r: rng(seed), rgb: new Uint8ClampedArray(W * H * 4), h: new Float32Array(W * H), ro: new Float32Array(W * H).fill(0.6), c: [0, 0, 0] });
+  }
+
+  // Seamless layered noise, 0..1. cx and cy are the number of blobs across and up.
+  noise(cx, cy = cx, oct = 4, gain = 0.5) {
+    const { W, H, r } = this, out = new Float32Array(W * H), x0 = new Int32Array(W), x1 = new Int32Array(W), tx = new Float32Array(W); let amp = 1, tot = 0;
+    for (let o = 0; o < oct; o++) {
+      const gx = Math.min(W, cx << o), gy = Math.min(H, cy << o), grid = new Float32Array(gx * gy); for (let i = 0; i < grid.length; i++) grid[i] = r();
+      for (let x = 0; x < W; x++) { const f = (x / W) * gx, i = Math.floor(f), t = f - i; x0[x] = i % gx; x1[x] = (i + 1) % gx; tx[x] = t * t * (3 - 2 * t); }
+      for (let y = 0; y < H; y++) {
+        const f = (y / H) * gy, j = Math.floor(f), t = f - j, ty = t * t * (3 - 2 * t), a = (j % gy) * gx, b = ((j + 1) % gy) * gx;
+        for (let x = 0, p = y * W; x < W; x++, p++) { const u = tx[x], l = x0[x], q = x1[x], top = grid[a + l] + (grid[a + q] - grid[a + l]) * u, bot = grid[b + l] + (grid[b + q] - grid[b + l]) * u; out[p] += amp * (top + (bot - top) * ty); }
+      }
+      tot += amp; amp *= gain;
+    }
+    for (let i = 0; i < out.length; i++) out[i] = clamp((out[i] / tot - 0.5) * 1.9 + 0.5);
+    return out;
+  }
+
+  // White drawing on black, read back as a 0..1 mask
+  mask(paint, blur = 0) {
+    const { W, H } = this, k = document.createElement('canvas'); k.width = W; k.height = H; const g = k.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round'; paint(g, W, H, this.r);
+    if (blur) { g.globalAlpha = 1; g.filter = `blur(${blur}px)`; g.globalCompositeOperation = 'copy'; g.drawImage(k, 0, 0); }   // one blur at the end is far quicker than one per line
+    const d = g.getImageData(0, 0, W, H).data, m = new Float32Array(W * H); for (let i = 0; i < m.length; i++) m[i] = d[i * 4] / 255; return m;
+  }
+
+  // Branching hairline cracks. angle is the main direction, wander how much it strays.
+  cracks(count, { angle = 0.9, wander = 0.7, len = 26, reach = 0.016, width = 1.4, branch = 0.08, blur = 0 } = {}) {
+    return this.mask((g, W, H, r) => {
+      const k = W / 512, go = (x, y, a, n, w, main) => {
+        let px = x, py = y;
+        for (let i = 0; i < n; i++) {
+          a += (r() - 0.5) * wander + (main - a) * 0.12; x += Math.cos(a) * reach * W * (0.5 + r()); y += Math.sin(a) * reach * W * (0.5 + r());
+          g.globalAlpha = 0.35 + r() * 0.65; g.lineWidth = Math.max(0.5, w * k * (0.5 + r() * 0.8)); g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); px = x; py = y;
+          if (n > 7 && r() < branch) { const t = a + (r() > 0.5 ? 1 : -1) * (0.5 + r() * 0.8); go(x, y, t, Math.round(n * 0.4), w * 0.6, t); }
+        }
+      };
+      for (let i = 0; i < count; i++) { const a = angle + (r() - 0.5) * 0.9; go(r() * W, r() * H, a, len * (0.4 + r()), width * (0.5 + r()), a); }
+    }, blur);
+  }
+
+  each(fn) { const { W, H } = this; for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) fn(p, x / W, y / H, x, y); }
+  put(p, c, k = 1) { const i = p * 4; this.rgb[i] = c[0] * k; this.rgb[i + 1] = c[1] * k; this.rgb[i + 2] = c[2] * k; this.rgb[i + 3] = 255; }
+  mix(a, b, t) { const c = this.c; c[0] = a[0] + (b[0] - a[0]) * t; c[1] = a[1] + (b[1] - a[1]) * t; c[2] = a[2] + (b[2] - a[2]) * t; return c; }
+  over(b, t) { return this.mix(this.c, b, t); }
+
+  // Dark joint around one tile
+  grout(color, px = 1.6, rough = 0.85) {
+    const { W, H } = this, g = hex(color), n = Math.max(1, Math.round((px * W) / 512));
+    this.each((p, u, v, x, y) => { if (x < n || y < n || x >= W - n || y >= H - n) { this.put(p, g); this.h[p] = -0.5; this.ro[p] = rough; } });
+  }
+}
+
+// Nested arches of flat-sawn timber: k = 0..1 darkness of the growth lines
+const cathedral = (u, v, warp, rings, arch) => ridge(v * rings + u * u * arch + warp);
+
+const recipes = {
+  // ---------- stone and tile ----------
+  tile(s) {                                                        // Hall1 Tile/tile.jpg
+    const n = s.noise(5, 3, 5), w = s.noise(3, 2, 3), f = s.noise(90, 60, 2), k = s.cracks(34, { len: 20, reach: 0.011, width: 1.1, wander: 1.1, branch: 0.16 }), pale = s.cracks(16, { angle: 2.4, width: 2, blur: 1 });
+    const A = hex('#a4998c'), B = hex('#cbc3b9'), S = hex('#94836f'), K = hex('#86705c'), P = hex('#ddd7ce');
+    s.each((p, u, v) => {
+      const vein = step(0.9, 1, ridge((u * 0.8 + v * 1.1) * 1.4 + w[p] * 1.6)) * step(0.4, 0.7, n[p]);
+      s.mix(A, B, n[p]); s.over(S, vein * 0.55); s.over(P, pale[p] * 0.45); s.over(K, k[p] * 0.42); s.put(p, s.c, 0.97 + f[p] * 0.06);
+      s.h[p] = n[p] * 0.05 + f[p] * 0.05 - k[p] * 0.16; s.ro[p] = 0.15 + n[p] * 0.08 + f[p] * 0.05 + k[p] * 0.2;
+    });
+    s.grout('#6a6157', 0.9);
+  },
+  marble(s) {                                                      // hall2 tile (1) and (2): polished, broad smears and a few brown veins on a slant
+    const n = s.noise(4, 3, 5), w = s.noise(3, 2, 4), q = s.noise(18, 5, 4), k = s.cracks(4, { angle: 0.75, len: 30, reach: 0.014, width: 2, wander: 0.55, branch: 0.05 }), kb = s.cracks(7, { angle: 0.75, len: 30, reach: 0.02, width: 16, wander: 0.4, branch: 0, blur: 11 }), fine = s.cracks(9, { angle: 0.75, len: 24, reach: 0.02, width: 4, wander: 0.35, branch: 0, blur: 3 });
+    const A = hex('#c3bdb5'), B = hex('#dfdbd5'), S = hex('#94897e'), K = hex('#6a5443');
+    s.each((p, u, v) => {
+      const t = u * 1.2 - v * 1.35 + w[p] * 0.35, smear = step(0.35, 1, ridge(t * 2.6 + q[p] * 0.35)) * step(0.3, 0.8, n[p]);
+      s.mix(A, B, n[p]); s.over(S, clamp(smear * 0.3 + kb[p] * 0.75 * (0.5 + q[p] * 0.6) + fine[p] * 0.35)); s.over(K, clamp(k[p] * 0.75 + step(0.55, 1, kb[p]) * step(0.55, 0.85, q[p]) * 0.35)); s.put(p, s.c);
+      s.h[p] = n[p] * 0.02; s.ro[p] = 0.06 + n[p] * 0.04 + k[p] * 0.06;
+    });
+    s.grout('#756e66', 0.8, 0.7);
+  },
+  marbleWall(s) {                                                  // hall1 kichen area (4): white with grey and sand veins
+    const n = s.noise(4, 4, 4), w = s.noise(3, 3, 4), k = s.cracks(5, { angle: 2.5, len: 40, width: 1.4, wander: 0.6 }), A = hex('#dfe1e3'), B = hex('#f0f1f1'), G = hex('#a4a8ad'), S = hex('#ab9d86');
+    s.each((p, u, v) => {
+      const t = u + v + w[p] * 0.8; s.mix(A, B, n[p]); s.over(G, step(0.82, 1, ridge(t * 1.5)) * step(0.4, 0.8, n[p]) * 0.5); s.over(S, step(0.965, 1, ridge(t * 1.5 + 0.06)) * 0.6 + k[p] * 0.45); s.put(p, s.c);
+      s.h[p] = 0; s.ro[p] = 0.1 + n[p] * 0.05;
+    });
+  },
+  bathMarble(s) {                                                  // bathroom1 (2): pale grey with black cracks
+    const n = s.noise(6, 3, 5), f = s.noise(40, 20, 3), k = s.cracks(15, { angle: 0.95, len: 34, reach: 0.014, width: 1.4, wander: 0.75, branch: 0.05 }), kb = s.cracks(8, { angle: 1, width: 7, blur: 5 }), A = hex('#bdbdb8'), B = hex('#dcdcd7'), K = hex('#2c2d30'), G = hex('#8f908e');
+    s.each((p) => { s.mix(A, B, n[p]); s.over(G, step(0.5, 1, f[p]) * 0.16 + kb[p] * 0.28); s.over(K, k[p] * 0.85); s.put(p, s.c); s.h[p] = 0; s.ro[p] = 0.09 + n[p] * 0.05; });
+    s.grout('#33342f', 1.3, 0.7);
+  },
+  cloudTile(s, a, b, dark, joint, rough) {
+    const n = s.noise(4, 2, 5), w = s.noise(3, 2, 4), f = s.noise(70, 35, 2), k = s.cracks(4, { angle: 2.3, len: 26, width: 1.3, wander: 0.8 }), A = hex(a), B = hex(b), D = hex(dark);
+    s.each((p, u, v) => { s.mix(A, B, n[p]); s.over(D, step(0.75, 1, ridge(u - v * 0.7 + w[p] * 1.2)) * step(0.35, 0.8, w[p]) * 0.4); s.over(B, k[p] * 0.5); s.put(p, s.c, 0.98 + f[p] * 0.04); s.h[p] = n[p] * 0.06 + f[p] * 0.08; s.ro[p] = rough + n[p] * 0.12 + f[p] * 0.06; });
+    s.grout(joint, 1.3);
+  },
+  greyWall(s) { recipes.cloudTile(s, '#8d8b87', '#b0ada9', '#75736f', '#3f3e3d', 0.16); },       // room2 bathroom (5)
+  brownWall(s) { recipes.cloudTile(s, '#83776d', '#a3978c', '#6b6058', '#3a3430', 0.2); },       // room3 bathroom (1)
+  darkTile(s) { recipes.cloudTile(s, '#1d2625', '#3d4a48', '#141a1a', '#101414', 0.38); },       // bathroom1 floor
+  greyTile(s) {                                                    // stairs2 (9) and top floor (14)
+    const n = s.noise(3, 9, 4), b = s.noise(5, 3, 4), f = s.noise(110, 55, 2), A = hex('#7f7972'), B = hex('#9f9991'), D = hex('#6f6962');
+    s.each((p) => { s.mix(A, B, n[p] * 0.6 + b[p] * 0.4); s.over(D, step(0.7, 0.95, b[p]) * 0.25); s.put(p, s.c, 0.965 + f[p] * 0.07); s.h[p] = n[p] * 0.1 + f[p] * 0.22; s.ro[p] = 0.5 + n[p] * 0.14 + f[p] * 0.1; });
+    s.grout('#56524c', 1.3);
+  },
+  goldMarble(s) {                                                  // Wash/wash (1): black basin with gold branches
+    const n = s.noise(4, 4, 3), k = s.cracks(9, { angle: 1.4, len: 26, width: 4.5, wander: 0.9, branch: 0.2 }), A = hex('#121215'), B = hex('#232327'), G = hex('#d1a13e');
+    s.each((p) => { s.mix(A, B, n[p]); s.over(G, step(0.2, 0.7, k[p])); s.put(p, s.c); s.h[p] = k[p] * 0.1; s.ro[p] = 0.08 + k[p] * 0.2; });
+  },
+  stone(s) {                                                       // work area (6): sand coloured counter
+    const n = s.noise(5, 5, 5), f = s.noise(60, 60, 2), k = s.cracks(18, { width: 1.1, wander: 1 }), A = hex('#bba585'), B = hex('#d6c4a4'), K = hex('#957753');
+    s.each((p) => { s.mix(A, B, n[p]); s.over(K, k[p] * 0.55); s.put(p, s.c, 0.97 + f[p] * 0.06); s.h[p] = f[p] * 0.06; s.ro[p] = 0.24 + n[p] * 0.12; });
+  },
+  granite(s) {                                                     // stair tile (2), stairs1 (3): near-black, pale flakes, leathered
+    const n = s.noise(9, 7, 3), f = s.noise(120, 90, 2), { W, H } = s;
+    const flakes = s.mask((g, w, h, r) => { for (let i = 0; i < 95; i++) { const L = (4 + r() * 20) * (w / 512); g.globalAlpha = 0.25 + r() * 0.65; g.save(); g.translate(r() * w, r() * h); g.rotate(r() * 3.14); g.beginPath(); for (let k = 0; k < 10; k++) { const t = k * 0.628, q = 0.7 + r() * 0.5; g[k ? 'lineTo' : 'moveTo'](Math.cos(t) * L * q, Math.sin(t) * L * 0.42 * q); } g.fill(); g.restore(); } }, 0.5 * (W / 512));
+    const A = hex('#1f1f22'), B = hex('#3b3b40'), P = hex('#a2a6ae'), Q = hex('#6e6a69');
+    s.each((p) => { s.mix(A, B, n[p] * 0.5 + f[p] * 0.5); const k = flakes[p] * step(0.18, 0.5, f[p]); s.over(n[p] > 0.55 ? P : Q, k * 0.85); if (f[p] > 0.93) s.over(P, 0.5); s.put(p, s.c); s.h[p] = f[p] * 0.2 + n[p] * 0.25 + k * 0.05; s.ro[p] = 0.2 + f[p] * 0.18 - k * 0.05; });
+  },
+  wetFloor(s) {                                                    // outside (8): dark cement, still damp in patches
+    const n = s.noise(4, 4, 5), f = s.noise(80, 80, 2), A = hex('#241d1a'), B = hex('#4b3f39');
+    s.each((p) => { s.mix(A, B, n[p]); s.put(p, s.c, 0.88 + f[p] * 0.24); s.h[p] = f[p] * 0.4 + n[p] * 0.2; s.ro[p] = 0.35 + step(0.35, 0.65, n[p]) * 0.5; });
+  },
+  cladding(s) {                                                    // Entrance.jpg: long travertine planks with black joints
+    const { W, H } = s, w = s.noise(4, 10, 4), n = s.noise(5, 6, 4), f = s.noise(60, 50, 3), A = hex('#6f6d69'), B = hex('#9c9994'), L = hex('#bab7b1'), J = hex('#1f1e1d'), cut = [0.3, 0.72], j = 3 / 256;
+    s.each((p, u, v) => {
+      const row = v < 0.5 ? 0 : 1, vv = (v * 2) % 1, line = step(0.55, 1, ridge(v * 16 + w[p] * 4.5)), seam = Math.abs(u - cut[row]) < 1.1 / W, joint = vv < j * 2 || vv > 1 - j;
+      s.mix(A, B, n[p]); s.over(L, line * step(0.35, 0.9, f[p]) * 0.38); s.put(p, joint ? J : s.c, joint ? 1 : (seam ? 0.6 : 1) * (0.94 + f[p] * 0.12) * (row ? 0.97 : 1.03));
+      s.h[p] = joint ? -1.6 : line * 0.35 + f[p] * 0.35 - (seam ? 0.5 : 0); s.ro[p] = joint ? 1 : 0.72 + f[p] * 0.2;
+    });
+  },
+  paving(s) {                                                      // outside (8): slate blocks, rust stains, pale mortar
+    const { W, H, r } = s, N = 10, id = new Int16Array(N * N).fill(-1), blocks = [], sizes = [[2, 2], [2, 2], [2, 1], [1, 2], [2, 1], [1, 1]];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      if (id[j * N + i] >= 0) continue; let [a, b] = sizes[(r() * sizes.length) | 0];
+      while ((a > 1 || b > 1) && ![...Array(a * b)].every((_, k) => { const x = i + (k % a), y = j + ((k / a) | 0); return x < N && y < N && id[y * N + x] < 0; })) { if (a > 1) a--; else b--; }
+      for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) id[(j + y) * N + i + x] = blocks.length;
+      blocks.push({ x: i / N, y: j / N, X: (i + a) / N, Y: (j + b) / N, c: hex(['#3a5164', '#5a6c77', '#66757c', '#475d6c', '#71797a', '#556570'][(r() * 6) | 0]), k: 0.9 + r() * 0.2, tilt: r() * 0.3 });
+    }
+    const n = s.noise(12, 12, 4), f = s.noise(70, 70, 3), rust = s.noise(7, 7, 4), R = hex('#7b553f'), M = hex('#8b9091'), m = 0.006;
+    s.each((p, u, v) => {
+      const b = blocks[id[Math.min(N - 1, (v * N) | 0) * N + Math.min(N - 1, (u * N) | 0)]], e = Math.min(u - b.x, b.X - u, v - b.y, b.Y - v) + (f[p] - 0.5) * 0.003;
+      if (e < m) { s.put(p, M, 0.85 + f[p] * 0.2); s.h[p] = -0.5 + f[p] * 0.2; s.ro[p] = 0.95; return; }
+      s.mix(b.c, b.c, 0); s.over(R, step(0.63, 0.8, rust[p]) * 0.7); s.put(p, s.c, b.k * (0.78 + n[p] * 0.3 + f[p] * 0.16)); s.h[p] = b.tilt + n[p] * 0.9 + f[p] * 0.45 + step(m, m * 3, e) * 0.5; s.ro[p] = 0.62 + f[p] * 0.25;
+    });
+  },
+  grass(s) { const n = s.noise(6, 6, 4), f = s.noise(90, 90, 2), A = hex('#456331'), B = hex('#7f9a56'); s.each((p) => { s.mix(A, B, n[p] * 0.45 + f[p] * 0.55); s.put(p, s.c); s.h[p] = f[p]; s.ro[p] = 1; }); },
+
+  // ---------- timber ----------
+  plankTile(s) {                                                   // work area (2): wood-look tile with raised pale grain
+    const w = s.noise(8, 4, 4), n = s.noise(6, 2, 4), f = s.noise(120, 14, 2), A = hex('#5b493c'), B = hex('#7d6858'), L = hex('#a48e78'), J = hex('#221b17');
+    s.each((p, u, v, x) => {
+      const i = (u * 4) | 0, lu = u * 4 - i - 0.5, g = step(0.45, 1, cathedral(lu, v + i * 0.37, w[p] * 1.5, 7, 9 + i * 2)), j = Math.abs(lu) > 0.488 || v < 0.004;
+      s.mix(A, B, n[p]); s.over(L, g * (0.3 + f[p] * 0.4)); s.put(p, j ? J : s.c, 0.92 + ((i * 7) % 4) * 0.05); s.h[p] = j ? -0.8 : g * 0.5 + f[p] * 0.25; s.ro[p] = j ? 0.9 : 0.5 + g * 0.15 + f[p] * 0.1;
+    });
+  },
+  cabinet(s) {                                                     // Kichen cabinet (1): walnut veneer, straight fine grain
+    const band = s.noise(6, 1, 3), fib = s.noise(110, 3, 3), w = s.noise(3, 3, 3), rip = s.noise(5, 34, 2), A = hex('#7d6652'), B = hex('#b39b80'), D = hex('#4b3a2e');
+    s.each((p, u, v) => { const dark = step(0.9, 1, ridge(u * 5 + w[p] * 0.3)) * step(0.4, 0.8, band[p]); s.mix(A, B, band[p] * 0.55 + fib[p] * 0.45); s.over(D, dark * 0.45); s.put(p, s.c, 0.96 + rip[p] * 0.08); s.h[p] = fib[p] * 0.22 - dark * 0.1; s.ro[p] = 0.36 + fib[p] * 0.14 + dark * 0.1; });
+  },
+  teak(s) {                                                        // hall1 (12) main door: golden teak, dark arches, varnish
+    const w = s.noise(4, 3, 4), band = s.noise(5, 1, 3), fib = s.noise(80, 4, 3), A = hex('#74481f'), B = hex('#a6733a'), D = hex('#3d2510');
+    s.each((p, u, v) => { const lu = u - 0.45, g = step(0.6, 1, cathedral(lu, v, w[p] * 1.7, 3.2, 20)); s.mix(A, B, band[p] * 0.5 + fib[p] * 0.5); s.over(D, g * (0.22 + band[p] * 0.4)); s.put(p, s.c); s.h[p] = fib[p] * 0.16 - g * 0.12; s.ro[p] = 0.26 + fib[p] * 0.12 + g * 0.08; });
+  },
+  woodCeiling(s) {                                                 // top floor (15): red-brown boards with bold grain
+    const w = s.noise(8, 3, 4), band = s.noise(8, 1, 3), fib = s.noise(120, 5, 2), A = hex('#4d2b17'), B = hex('#7f5030'), D = hex('#28150b');
+    s.each((p, u, v) => { const i = (u * 4) | 0, lu = u * 4 - i - 0.5, g = step(0.5, 1, cathedral(lu + 0.1 * (i % 2), v + i * 0.29, w[p] * 1.6, 4, 12)), j = Math.abs(lu) > 0.485; s.mix(A, B, band[p] * 0.55 + fib[p] * 0.45); s.over(D, j ? 0.9 : g * 0.55); s.put(p, s.c); s.h[p] = j ? -1 : fib[p] * 0.15 - g * 0.1; s.ro[p] = j ? 0.8 : 0.3 + fib[p] * 0.12; });
+  },
+
+  // ---------- paint, metal and fittings: near-white maps, tinted by the material colour ----------
+  plaster(s) { const n = s.noise(5, 5, 3), f = s.noise(64, 64, 3), W = [255, 255, 255]; s.each((p) => { s.put(p, W, 0.955 + n[p] * 0.025 + f[p] * 0.02); s.h[p] = f[p] * 0.55 + n[p] * 0.2; s.ro[p] = 0.8 + f[p] * 0.14; }); },
+  paint(s) { const n = s.noise(3, 60, 3), f = s.noise(50, 50, 2), W = [255, 255, 255]; s.each((p) => { s.put(p, W, 0.985 + n[p] * 0.015); s.h[p] = n[p] * 0.14 + f[p] * 0.08; s.ro[p] = 0.34 + n[p] * 0.14; }); },
+  powder(s) { const f = s.noise(100, 100, 2), n = s.noise(4, 4, 3), W = [255, 255, 255]; s.each((p) => { s.put(p, W, 0.9 + f[p] * 0.1); s.h[p] = f[p] * 0.4; s.ro[p] = 0.42 + f[p] * 0.16 + n[p] * 0.08; }); },
+  brushed(s) { const n = s.noise(2, 120, 2), W = [255, 255, 255]; s.each((p) => { s.put(p, W, 0.9 + n[p] * 0.1); s.h[p] = n[p] * 0.1; s.ro[p] = 0.2 + n[p] * 0.18; }); },
+  laminate(s) { const n = s.noise(3, 6, 4), f = s.noise(90, 12, 2), W = [255, 255, 255]; s.each((p) => { s.put(p, W, 0.86 + n[p] * 0.1 + f[p] * 0.04); s.h[p] = f[p] * 0.1; s.ro[p] = 0.28 + n[p] * 0.14; }); },
+  frosted(s) { const f = s.noise(60, 60, 2), n = s.noise(3, 3, 3), W = [255, 255, 255]; s.each((p) => { s.put(p, W, 0.93 + n[p] * 0.04 + f[p] * 0.03); s.h[p] = f[p] * 0.5; s.ro[p] = 0.6; }); },
+};
+
+function texture(data, W, H, srgb) {
+  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+}
+
+export function normalFrom(h, W, H, strength) {
+  const out = new Uint8Array(W * H * 4), k = strength * (W / 512);
+  for (let y = 0, p = 0; y < H; y++) {
+    const up = ((y + 1) % H) * W, dn = ((y + H - 1) % H) * W, row = y * W;
+    for (let x = 0; x < W; x++, p++) {
+      const nx = (h[row + ((x + W - 1) % W)] - h[row + ((x + 1) % W)]) * k, ny = (h[dn + x] - h[up + x]) * k, l = 1 / Math.sqrt(nx * nx + ny * ny + 1), i = p * 4;
+      out[i] = (nx * l * 0.5 + 0.5) * 255; out[i + 1] = (ny * l * 0.5 + 0.5) * 255; out[i + 2] = (l * 0.5 + 0.5) * 255; out[i + 3] = 255;
+    }
+  }
+  return out;
+}
+
+const made = new Map();
+// Returns { map, normalMap, roughnessMap } for a recipe. Results are shared between materials.
+export function surface(name, W, H, { relief = 1, scale = 1 } = {}) {
+  if (made.has(name)) return made.get(name);
+  W = Math.max(64, Math.round(W * scale)); H = Math.max(64, Math.round(H * scale));
+  let seed = 7; for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const t0 = performance.now(), s = new Surface(W, H, seed); recipes[name](s); (surface.times ??= {})[name] = Math.round(performance.now() - t0);
+  const rough = new Uint8Array(W * H * 4); for (let p = 0; p < W * H; p++) { const i = p * 4; rough[i] = 255; rough[i + 1] = clamp(s.ro[p], 0.03, 1) * 255; rough[i + 2] = 255; rough[i + 3] = 255; }
+  const out = { map: texture(new Uint8Array(s.rgb.buffer), W, H, true), normalMap: texture(normalFrom(s.h, W, H, relief * 2.2), W, H), roughnessMap: texture(rough, W, H) };
+  made.set(name, out); return out;
+}
+export const recipeNames = Object.keys(recipes).filter((k) => k !== 'cloudTile');
+export { texture as dataTexture };

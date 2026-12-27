@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Walk through the house</title>
+<script type="importmap">{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }</script>
+<style>
+  :root { --ink: #fbf6ee; --panel: rgba(38, 29, 22, .82); --line: rgba(255, 240, 220, .2); --amber: #d99a4e; --safe-b: env(safe-area-inset-bottom, 0px); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2a201a; color: var(--ink); font: 16px/1.45 "Segoe UI", Roboto, system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid #ffd59a; outline-offset: 2px; }
+  .hud { position: fixed; z-index: 2; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .walking .hud { opacity: 1; pointer-events: auto; }
+  #place { left: 16px; top: 16px; display: flex; align-items: center; gap: 10px; }
+  #room { margin: 0; padding: 9px 15px; background: var(--panel); border-radius: 8px; font-size: 18px; font-weight: 600; }
+  #photos { padding: 10px 15px; background: var(--amber); color: #26190d; border-radius: 8px; font-weight: 600; }
+  #photos:hover { background: #e7ab62; }
+  #side { right: 16px; top: 16px; width: 236px; padding: 10px; background: var(--panel); border-radius: 10px; }
+  #map { width: 100%; height: 118px; display: block; cursor: pointer; }
+  #floors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
+  #floors button { padding: 9px 2px; border-radius: 6px; font-size: 14px; background: rgba(255, 255, 255, .08); }
+  #floors button:hover { background: rgba(255, 255, 255, .18); }
+  #floors button[aria-pressed="true"] { background: var(--ink); color: #2a201a; font-weight: 600; }
+  #note { left: 16px; bottom: calc(12px + var(--safe-b)); margin: 0; padding: 5px 10px; font-size: 13px; background: var(--panel); border-radius: 6px; }
+  #stick { display: none; left: 22px; bottom: calc(54px + var(--safe-b)); width: 124px; height: 124px; border-radius: 50%; border: 2px solid var(--line); background: rgba(38, 29, 22, .42); touch-action: none; }
+  #stick span { position: absolute; inset: 35px; border-radius: 50%; background: rgba(255, 246, 232, .85); }
+  .touch #stick { display: block; }
+  #intro { position: fixed; inset: 0; z-index: 5; display: grid; place-items: end start; padding: 7vmin; background: linear-gradient(to top, rgba(30, 21, 14, .93), rgba(30, 21, 14, .3)); }
+  #intro div { max-width: 33rem; }
+  #intro h1 { margin: 0 0 10px; font-size: clamp(30px, 5.6vw, 54px); line-height: 1.08; font-weight: 600; letter-spacing: -.015em; text-wrap: balance; }
+  #intro p { margin: 0 0 14px; }
+  #intro .small { font-size: 14px; color: #e2d6c6; }
+  #start { margin: 8px 0 16px; padding: 14px 26px; font-size: 18px; font-weight: 600; background: var(--amber); color: #26190d; border-radius: 9px; }
+  #start:disabled { opacity: .65; cursor: progress; }
+  .only-touch { display: none; } .touch .only-touch { display: inline; } .touch .only-mouse { display: none; }
+  dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #17110d; color: var(--ink); }
+  dialog[open] { display: grid; grid-template-rows: auto 1fr auto; }
+  dialog header, dialog footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; }
+  dialog footer { justify-content: center; padding-bottom: calc(12px + var(--safe-b)); }
+  dialog button { min-width: 92px; padding: 11px 16px; border-radius: 8px; background: rgba(255, 255, 255, .13); }
+  dialog button:hover { background: rgba(255, 255, 255, .24); }
+  #photo { width: 100%; height: 100%; min-height: 0; object-fit: contain; touch-action: pan-y; }
+  dialog figure { margin: 0; min-height: 0; overflow: hidden; }
+  @media (max-width: 640px) {
+    #place { left: 10px; top: 10px; flex-direction: column; align-items: flex-start; gap: 7px; } #room { font-size: 16px; padding: 7px 12px; }
+    #side { right: 10px; top: 10px; width: 176px; padding: 7px; } #map { height: 92px; } #floors button { font-size: 13px; min-height: 40px; } #note { left: 10px; font-size: 12px; }
+  }
+  @media (max-height: 430px) { #map { height: 80px; } #stick { width: 104px; height: 104px; bottom: 44px; } #stick span { inset: 29px; } }
+  @media (prefers-reduced-motion: reduce) { .hud { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the house"></canvas>
+
+<div id="place" class="hud"><h2 id="room" aria-live="polite"></h2><button id="photos" hidden>Real photos (<span id="photoCount">0</span>)</button></div>
+<div id="side" class="hud">
+  <canvas id="map" aria-label="Floor map. Select a room to jump there."></canvas>
+  <div id="floors" role="group" aria-label="Choose a floor"><button data-floor="ground">Ground</button><button data-floor="first">First</button><button data-floor="top">Top</button></div>
+</div>
+<div id="stick" class="hud" aria-hidden="true"><span></span></div>
+<p id="note" class="hud">Approximate 3D model, not to exact scale</p>
+
+<section id="intro">
+  <div>
+    <h1>Walk through the house</h1>
+    <p><span class="only-mouse">Move with W A S D or the arrow keys. Click the view, then move the mouse to look around. Press Esc to free the mouse.</span><span class="only-touch">Use the round pad to walk. Drag anywhere else to look around.</span> Select a room on the map to jump to it.</p>
+    <button id="start" disabled>Loading the house</button>
+    <p class="small">This 3D model is an approximate representation made from photos and sketches. It is not to exact scale.</p>
+  </div>
+</section>
+
+<dialog id="viewer" aria-label="Real photos of this room">
+  <header><span id="photoPos"></span><button id="closePhotos">Close</button></header>
+  <figure><img id="photo" alt=""></figure>
+  <footer><button id="prev">Previous</button><button id="next">Next</button></footer>
+</dialog>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
