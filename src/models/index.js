@@ -25,10 +25,12 @@ import * as window2 from './window2.js';
 import * as bathroomWindow from './bathroomWindow.js';
 import * as cupboard from './cupboard.js';
 import * as balconyGrill from './balconyGrill.js';
+import { bathroomModels } from './bathroom.js';
+import * as washCounter from './washCounter.js';
 
 const modules = [
   light1, light2, light3, light4, light5, light6,
-  object1, window1, window2, bathroomWindow, cupboard, balconyGrill,
+  object1, window1, window2, bathroomWindow, cupboard, balconyGrill, washCounter, ...bathroomModels,
 ];
 
 /** id -> { meta, create } */

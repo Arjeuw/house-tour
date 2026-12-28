@@ -2,6 +2,8 @@
 // No image files are used. A plain, cheaper copy of each material is kept for slow phones.
 import * as THREE from 'three';
 import { surface, normalFrom, dataTexture } from './surfaces.js';
+import { lampGlowMaterial } from './wallGlow.js';
+import { coveFadeMaterial } from './coveGlow.js';
 
 export const quality = { scale: 1 };   // texture size factor, set before the house is built
 
@@ -72,6 +74,18 @@ const defs = {
   wood: { s: 'cabinet', px: [384, 576], size: [0.6, 0.97], relief: 0.7, color: '#bd9b78', mirror: true },
   woodH: { s: 'cabinet', px: [384, 576], size: [0.97, 0.6], relief: 0.7, color: '#b89470', mirror: true, turn: true },
   darkwood: { s: 'cabinet', px: [384, 576], size: [0.6, 0.97], relief: 0.7, color: '#86694f', mirror: true },
+  walnut: { s: 'walnut', px: [384, 576], size: [0.7, 1.3], relief: 0.6, mirror: true },
+  walnutH: { s: 'walnut', px: [384, 576], size: [1.3, 0.7], relief: 0.6, mirror: true, turn: true },
+  honey: { s: 'honey', px: [256, 512], size: [0.5, 1.0], relief: 0.6, mirror: true },
+  goldTeak: { s: 'goldTeak', px: [384, 768], size: [0.6, 1.2], relief: 0.6, vc: true },
+  teakFrame: { s: 'goldTeak', px: [384, 768], size: [0.6, 1.2], relief: 0.6, vc: true, color: '#a58d68' },
+  chrome2: { color: '#d9d9d6', rough: 0.16, metal: 0.9 },
+  loftTeak: { s: 'honey', px: [256, 512], size: [0.5, 1.0], relief: 0.6, mirror: true, color: '#a19f82' },
+  teakDoor: { s: 'honey', px: [256, 512], size: [0.5, 1.0], relief: 0.6, mirror: true, color: '#e2d08a' },
+  slatWood: { s: 'slatWood', px: [256, 256], size: [0.9, 0.5], relief: 0.5, mirror: true, turn: true, color: '#c4baa4' },
+  doorFrame: { s: 'slatWood', px: [256, 256], size: [0.5, 0.9], relief: 0.5, mirror: true, color: '#a59882' },
+  doorDark: { color: '#2a2320', rough: 0.55 }, satin: { color: '#bdb8ad', rough: 0.3, metal: 0.8 },
+  slats: { s: 'slats', px: [512, 512], size: [0.525, 1.3], relief: 1.2 },
   teak: { s: 'teak', px: [256, 576], size: [0.4, 1.1], relief: 0.8, mirror: true },
   woodCeiling: { s: 'woodCeiling', px: [384, 640], size: [0.6, 1.6], relief: 0.9 },
   granite: { s: 'granite', px: [512, 384], size: [0.6, 0.45], relief: 0.9 },
@@ -88,11 +102,13 @@ const defs = {
   taupe: { s: 'plaster', px: [256, 256], size: [0.9, 0.9], relief: 0.35, color: '#a69588' },
   olive: { s: 'plaster', px: [256, 256], size: [0.9, 0.9], relief: 0.35, color: '#736e56' },
   ceramic: { color: '#f6f6f4', rough: 0.08 },
+  fanSatin: { color: '#ffffff', rough: 0.42, vc: true }, fanGloss: { color: '#ffffff', rough: 0.12, vc: true },
   leaf: { color: '#5d7d3c', rough: 0.7 }, trunk: { color: '#8a7a66', rough: 0.9 }, bush: { color: '#4f6d38', rough: 0.9 },
   glass: { color: '#dfeaf0', opacity: 0.32, rough: 0.05 }, mirror: { color: '#dfe5e5', rough: 0.03, metal: 1 },
   frosted: { s: 'frosted', px: [256, 256], size: [0.4, 0.4], color: '#f8faf8', basic: true, glow: 1.15 },
   coveWarm: { color: '#ffcf7d', basic: true, glow: 1.5 }, coveCool: { color: '#e6f0ff', basic: true, glow: 1.5 },
   amber: { color: '#ffb23e', basic: true, glow: 2.2 }, lampWarm: { color: '#ffe2ae', basic: true, glow: 4 }, lampCool: { color: '#f1f7ff', basic: true, glow: 4 },
+  tubeCool: { color: '#f3f8ff', basic: true, glow: 3, vc: true }, tubeWarm: { color: '#ffe9c4', basic: true, glow: 3, vc: true },
 };
 
 const cache = new Map(), plainCopies = new Map();
@@ -109,6 +125,10 @@ export function material(name) {
   let m;
   if (name === 'glowRound' || name === 'glowStrip') {
     m = new THREE.MeshBasicMaterial({ map: glowTexture(name === 'glowRound' ? 'round' : 'strip'), vertexColors: true, transparent: true, depthWrite: false, blending: name === 'glowRound' ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide, forceSinglePass: true });
+  } else if (name === 'glowLamp') {
+    m = lampGlowMaterial();
+  } else if (name === 'glowCove') {
+    m = coveFadeMaterial();
   } else if (name === 'net') {
     m = new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, draw.net), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   } else if (name === 'lattice' || name === 'latticeBlack') {
@@ -146,8 +166,18 @@ export function withRelief(m) {
 }
 
 // Cheap copy without relief, shine or reflections, for phones that cannot keep up.
+// Shine for metal without reflections: a small painted ball with bright top, dark horizon band and a soft floor
+let ball;
+const metalBall = () => (ball ??= (() => {
+  const t = canvasTexture(128, 128, (g, w, h) => {
+    const a = g.createLinearGradient(0, 0, 0, h); [[0, '#f6f7f6'], [0.35, '#e0e0dc'], [0.55, '#cbcac6'], [0.72, '#aeada8'], [0.82, '#64625e'], [0.9, '#a39d92'], [1, '#938d81']].forEach(([k, c]) => a.addColorStop(k, c)); g.fillStyle = a; g.fillRect(0, 0, w, h);
+    const s = g.createRadialGradient(44, 34, 1, 44, 34, 30); s.addColorStop(0, 'rgba(255,255,255,1)'); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.fillRect(0, 0, w, h);
+  }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+})());
+
 export function plain(m) {
   if (!m.isMeshStandardMaterial) return m;
+  if (!plainCopies.has(m) && m.metalness >= 0.6 && !m.transparent) plainCopies.set(m, new THREE.MeshMatcapMaterial({ name: m.name, color: m.color, matcap: metalBall(), map: m.map, side: m.side }));
   if (!plainCopies.has(m)) {
     const l = new THREE.MeshLambertMaterial({ name: m.name, color: m.color, map: m.map, alphaMap: m.alphaMap, alphaTest: m.alphaTest, transparent: m.transparent, opacity: m.opacity, side: m.side, vertexColors: m.vertexColors, depthWrite: m.depthWrite });
     l.emissive.copy(m.emissive); l.emissiveIntensity = m.emissiveIntensity; l.emissiveMap = m.emissiveMap; plainCopies.set(m, l);

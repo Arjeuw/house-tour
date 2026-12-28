@@ -75,6 +75,34 @@ export class Batch {
     this.quad(mat, [...a1, z0], [...b1, z0], [...b2, z0], [...a2, z0], opt);
   }
 
+  // Board standing across the page: any outline of [x, z] points, front face at y, thickness d behind it.
+  // turn lays the grain across instead of up. Round knobs are boards with a circle as outline.
+  slab(mat, outline, y, d, { turn, colors } = {}) {
+    let a2 = 0; outline.forEach((p, i) => { const q = outline[(i + 1) % outline.length]; a2 += p[0] * q[1] - q[0] * p[1]; });
+    const P = a2 > 0 ? [...outline].reverse() : outline, [su, sv] = textureSize(mat), uv = (p) => (turn ? [p[1] / su, p[0] / sv] : [p[0] / su, p[1] / sv]), c = colors ? Array(4).fill(colors) : undefined;
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(P.map((p) => new THREE.Vector2(p[0], p[1])), [])) {
+      const [A, B, C] = [P[i], P[j], P[k]], cw = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0, t = cw ? [A, B, C, C] : [A, C, B, B];
+      this.quad(mat, ...t.map((p) => [p[0], y, p[1]]), { uv: t.map(uv), colors: c });
+    }
+    P.forEach((p, i) => { const q = P[(i + 1) % P.length]; this.quad(mat, [q[0], y, q[1]], [p[0], y, p[1]], [p[0], y + d, p[1]], [q[0], y + d, q[1]], { colors: c }); });
+  }
+
+  // Round bar between two 3D page points, with smooth shading and closed ends. n is the number of sides.
+  // flat below 1 makes it an oval that is thinner sideways than upwards.
+  rod(mat, from, to, r, { n = 10, flat = 1 } = {}) {
+    const s = this.set(mat), [su, sv] = textureSize(mat), V = (q) => new THREE.Vector3(q[0], q[2], q[1]), a = V(from), b = V(to), d = b.clone().sub(a), L = d.length(); d.normalize();
+    const u = new THREE.Vector3(0, 1, 0); if (Math.abs(d.y) > 0.9) u.set(1, 0, 0); u.addScaledVector(d, -u.dot(d)).normalize(); const v = d.clone().cross(u);
+    const put = (p, q, l, i) => { s.p.push(p.x, p.y, p.z); s.n.push(q.x, q.y, q.z); s.u.push((i * 2 * r) / su, l / sv); s.c.push(...WHITE); };
+    const ring = (i, c) => { const t = (i * 2 * Math.PI) / n; return c.clone().addScaledVector(u, Math.cos(t) * r).addScaledVector(v, Math.sin(t) * r * flat); };
+    let k = s.p.length / 3;
+    for (let i = 0; i <= n; i++) { const t = (i * 2 * Math.PI) / n, q = u.clone().multiplyScalar(Math.cos(t)).addScaledVector(v, Math.sin(t) / flat).normalize(); put(ring(i, a), q, 0, i); put(ring(i, b), q, L, i); }
+    for (let i = 0; i < n; i++) { const j = k + i * 2; s.i.push(j, j + 2, j + 3, j, j + 3, j + 1); }
+    for (const [c, q, near] of [[a, d.clone().negate(), true], [b, d, false]]) {
+      k = s.p.length / 3; for (let i = 0; i < n; i++) put(ring(i, c), q, 0, i);
+      for (let i = 1; i < n - 1; i++) s.i.push(k, ...(near ? [k + i + 1, k + i] : [k + i, k + i + 1]));
+    }
+  }
+
   // Sloping bar between two 3D page points, square section.
   bar(mat, a, b, t, h = t) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, nx = ((b[1] - a[1]) / L) * (t / 2), ny = (-(b[0] - a[0]) / L) * (t / 2);

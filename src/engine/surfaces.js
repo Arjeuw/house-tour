@@ -119,6 +119,24 @@ const recipes = {
     const n = s.noise(4, 4, 3), k = s.cracks(9, { angle: 1.4, len: 26, width: 4.5, wander: 0.9, branch: 0.2 }), A = hex('#121215'), B = hex('#232327'), G = hex('#d1a13e');
     s.each((p) => { s.mix(A, B, n[p]); s.over(G, step(0.2, 0.7, k[p])); s.put(p, s.c); s.h[p] = k[p] * 0.1; s.ro[p] = 0.08 + k[p] * 0.2; });
   },
+  goldVeins(s) {                                                   // Wash/wash (1): the gold branches of the basin, traced from above. Covers 0.84 x 0.70 m
+    // [x, y, width] in pixels of the photo, 1630 to a metre, with the middle of the basin at 1961, 400
+    const V = [[1935, 470, 18, 1915, 520, 30, 1880, 575, 32, 1850, 610, 26, 1800, 640, 34, 1790, 700, 52, 1800, 760, 46, 1830, 805, 14], [1975, 385, 44, 1970, 350, 32, 1965, 300, 23, 1980, 250, 21, 1985, 200, 15, 1965, 158, 11, 1950, 90, 9, 1970, 40, 5], [2010, 400, 32, 2010, 350, 27, 2030, 320, 15, 2045, 250, 25, 2035, 200, 28, 2020, 158, 32, 2030, 100, 20, 2015, 60, 8],
+      [2010, 330, 15, 2060, 285, 13, 2105, 250, 15, 2095, 215, 17, 2140, 212, 20, 2165, 180, 36, 2175, 158, 42, 2190, 90, 22, 2160, 50, 8], [2010, 430, 22, 2040, 370, 20, 2060, 335, 7], [2095, 250, 9, 2080, 310, 7, 2080, 380, 6, 2050, 430, 7, 2050, 545, 7], [2015, 440, 8, 2018, 520, 4],
+      [1800, 90, 6, 1825, 160, 7, 1840, 215, 11, 1810, 300, 7, 1805, 350, 9, 1775, 410, 7], [1840, 215, 7, 1860, 270, 7, 1890, 320, 7, 1910, 405, 7], [1470, 330, 5, 1520, 350, 6, 1605, 335, 5, 1660, 270, 5, 1700, 240, 4], [1540, 430, 5, 1612, 395, 4, 1660, 435, 6, 1740, 385, 4], [1680, 440, 4, 1695, 510, 5],
+      [1775, 430, 5, 1735, 510, 6, 1710, 545, 7, 1725, 600, 9, 1735, 640, 11, 1740, 700, 7, 1700, 760, 8, 1660, 740, 5], [1730, 570, 11, 1760, 540, 15, 1805, 540, 8], [2165, 240, 9, 2180, 310, 6], [2190, 320, 7, 2200, 370, 15, 2185, 430, 13, 2190, 520, 8, 2175, 610, 8, 2180, 660, 9], [2190, 430, 9, 2165, 490, 10, 2110, 560, 7, 2040, 600, 5, 1990, 640, 7, 1970, 700, 9, 1950, 765, 6],
+      [2255, 120, 4, 2255, 180, 4, 2280, 250, 5, 2270, 330, 5, 2270, 430, 5, 2290, 480, 4], [2270, 450, 5, 2245, 540, 5, 2245, 605, 12, 2250, 680, 7, 2200, 740, 6], [2080, 628, 22, 2100, 690, 15, 2140, 740, 13, 2100, 785, 6], [1860, 645, 38, 1890, 690, 42, 1870, 740, 32, 1885, 795, 14], [2140, 700, 7, 2230, 695, 5], [1620, 560, 5, 1560, 640, 7, 1520, 700, 5], [2318, 420, 6, 2400, 440, 7, 2440, 400, 5], [2300, 560, 5, 2370, 610, 8, 2420, 600, 4]];
+    const k = s.mask((g, W, H, r) => {
+      const at = (x, y) => [(0.5 + (x - 1961) / 1630 / 0.84) * W, (0.5 + (y - 400) / 1630 / 0.7) * H], w = W / 0.84 / 1630;
+      for (const v of V) for (let i = 0; i + 5 < v.length; i += 3) {
+        const [x0, y0, a, x1, y1, b] = v.slice(i, i + 6), n = Math.max(3, Math.round(Math.hypot(x1 - x0, y1 - y0) / 11)); let [px, py] = at(x0, y0);
+        for (let j = 1; j <= n; j++) { const t = j / n, e = j < n ? 2.4 : 0, [x, y] = at(x0 + (x1 - x0) * t + (r() - 0.5) * e * 2, y0 + (y1 - y0) * t + (r() - 0.5) * e * 2); g.lineWidth = Math.max(1, (a + (b - a) * t) * w * (0.85 + r() * 0.3)); g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); px = x; py = y; }
+      }
+      for (let i = 0; i < 26; i++) { const [x, y] = at(1500 + r() * 920, 60 + r() * 700); g.beginPath(); g.arc(x, y, (2 + r() * 4) * w, 0, 7); g.fill(); }
+    });
+    const n = s.noise(3, 3, 3), f = s.noise(12, 12, 3), A = hex('#0b0b0d'), B = hex('#17171a'), G = hex('#bd8c33'), Y = hex('#e0b85c');
+    s.each((p) => { s.mix(A, B, n[p]); const c = [...s.c], e = step(0.35, 0.65, k[p]); s.mix(G, Y, f[p]); const q = [...s.c]; s.mix(c, q, e); s.put(p, s.c); s.h[p] = e * 0.1; s.ro[p] = 0.07 + e * 0.2; });
+  },
   stone(s) {                                                       // work area (6): sand coloured counter
     const n = s.noise(5, 5, 5), f = s.noise(60, 60, 2), k = s.cracks(18, { width: 1.1, wander: 1 }), A = hex('#bba585'), B = hex('#d6c4a4'), K = hex('#957753');
     s.each((p) => { s.mix(A, B, n[p]); s.over(K, k[p] * 0.55); s.put(p, s.c, 0.97 + f[p] * 0.06); s.h[p] = f[p] * 0.06; s.ro[p] = 0.24 + n[p] * 0.12; });
@@ -169,6 +187,33 @@ const recipes = {
   cabinet(s) {                                                     // Kichen cabinet (1): walnut veneer, straight fine grain
     const band = s.noise(6, 1, 3), fib = s.noise(110, 3, 3), w = s.noise(3, 3, 3), rip = s.noise(5, 34, 2), A = hex('#7d6652'), B = hex('#b39b80'), D = hex('#4b3a2e');
     s.each((p, u, v) => { const dark = step(0.9, 1, ridge(u * 5 + w[p] * 0.3)) * step(0.4, 0.8, band[p]); s.mix(A, B, band[p] * 0.55 + fib[p] * 0.45); s.over(D, dark * 0.45); s.put(p, s.c, 0.96 + rip[p] * 0.08); s.h[p] = fib[p] * 0.22 - dark * 0.1; s.ro[p] = 0.36 + fib[p] * 0.14 + dark * 0.1; });
+  },
+  walnut(s) {                                                      // hall1 (2) TV unit, room1 (7) cupboard: walnut with broad soft bands and a few faint dark streaks
+    const band = s.noise(4, 1, 3), wide = s.noise(9, 1, 3), fib = s.noise(100, 4, 3), curl = s.noise(4, 20, 3), k = s.noise(14, 1, 3), w = s.noise(3, 3, 3), A = hex('#48301f'), B = hex('#7a583c'), D = hex('#2b1c12');
+    s.each((p, u, v) => { const g = step(0.72, 1, cathedral(u - 0.4, v, w[p] * 1.5, 2, 12)), dark = step(0.62, 0.95, k[p]); s.mix(A, B, band[p] * 0.4 + wide[p] * 0.35 + fib[p] * 0.25); s.over(D, dark * 0.4 + g * 0.16); s.put(p, s.c, 0.95 + curl[p] * 0.1); s.h[p] = fib[p] * 0.12 - dark * 0.05; s.ro[p] = 0.44 + fib[p] * 0.14; });
+  },
+  honey(s) {                                                       // hall1 (10) doors under the stairs: plain honey teak, quiet grain
+    const w = s.noise(3, 3, 3), band = s.noise(5, 1, 3), fib = s.noise(80, 4, 3), A = hex('#7d5231'), B = hex('#a87a4d'), D = hex('#5f3b20');
+    s.each((p, u, v) => { const g = step(0.66, 1, cathedral(u - 0.5, v, w[p] * 1.4, 2.4, 12)); s.mix(A, B, band[p] * 0.55 + fib[p] * 0.45); s.over(D, g * 0.22); s.put(p, s.c); s.h[p] = fib[p] * 0.14; s.ro[p] = 0.42 + fib[p] * 0.14; });
+  },
+  slatWood(s) {                                                    // room1 (7) bathroom door: smooth red-brown boards, very fine straight grain
+    const band = s.noise(12, 1, 3), fib = s.noise(120, 3, 3), A = hex('#6c452f'), B = hex('#8e6243');
+    s.each((p) => { s.mix(A, B, band[p] * 0.4 + fib[p] * 0.6); s.put(p, s.c); s.h[p] = fib[p] * 0.1; s.ro[p] = 0.44 + fib[p] * 0.12; });
+  },
+  goldTeak(s) {                                                    // hall1 (4) main door: golden teak with dark growth lines and a few knots
+    const w = s.noise(4, 3, 4), band = s.noise(5, 1, 3), fib = s.noise(90, 4, 3), k = s.noise(9, 1, 3), A = hex('#7e5023'), B = hex('#a87237'), D = hex('#53300f'), knots = Array.from({ length: 3 }, () => [s.r(), s.r(), 0.006 + s.r() * 0.007]);
+    s.each((p, u, v) => {
+      let near = 0, core = 0; for (const [a, b, r] of knots) { const du = Math.abs(u - a), dv = Math.abs(v - b), d = Math.hypot(Math.min(du, 1 - du) * 0.6, Math.min(dv, 1 - dv) * 0.8); near += Math.exp(-d / 0.03); core = Math.max(core, Math.exp(-((d / r) ** 2))); }
+      const g = step(0.45, 1, cathedral(u - 0.5, v, w[p] * 0.75 + near * 1.3, 1, 26)), streak = step(0.72, 0.98, k[p]);
+      s.mix(A, B, band[p] * 0.55 + fib[p] * 0.45); s.over(D, clamp(g * 0.17 + streak * 0.2 + core * 0.6)); s.put(p, s.c); s.h[p] = fib[p] * 0.12 - g * 0.06 - core * 0.2; s.ro[p] = 0.3 + fib[p] * 0.12 + g * 0.06;
+    });
+  },
+  slats(s) {                                                       // hall1 (10) TV wall: weathered grey-brown boards, dark gaps, five to a repeat
+    const n = s.noise(10, 2, 4), f = s.noise(150, 10, 3), w = s.noise(10, 4, 3), A = hex('#5d4f44'), B = hex('#8d7b6b'), L = hex('#a59483'), J = hex('#1f1814');
+    s.each((p, u, v) => {
+      const i = (u * 5) | 0, lu = u * 5 - i - 0.5, e = Math.abs(lu), j = e > 0.47, g = step(0.6, 1, cathedral(lu * 0.7, v + i * 0.31, w[p] * 1.3, 4, 8));
+      s.mix(A, B, n[p] * 0.45 + f[p] * 0.55); s.over(L, g * 0.18); s.put(p, j ? J : s.c, j ? 1 : 0.9 + ((i * 3) % 5) * 0.045); s.h[p] = j ? -1.6 : f[p] * 0.45 - step(0.44, 0.47, e) * 0.5; s.ro[p] = j ? 0.95 : 0.7 + f[p] * 0.15;
+    });
   },
   teak(s) {                                                        // hall1 (12) main door: golden teak, dark arches, varnish
     const w = s.noise(4, 3, 4), band = s.noise(5, 1, 3), fib = s.noise(80, 4, 3), A = hex('#74481f'), B = hex('#a6733a'), D = hex('#3d2510');

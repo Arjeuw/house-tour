@@ -2,6 +2,7 @@
 // Every model is drawn in convenient "build units" taken from its photo, then scaled by finish().
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { surface } from '../engine/surfaces.js';
 
 // ---------------------------------------------------------------- geometry
 
@@ -172,9 +173,10 @@ export const mats = {
   steel: () => std('steel', () => ({ color: 0xa09a8d, roughness: 0.28, metalness: 0.8 })),
   black: () => std('black', () => ({ color: 0x1f2022, roughness: 0.5, metalness: 0.2 })),
   iron: () => std('iron', () => ({ color: 0x1c1b1b, roughness: 0.6, metalness: 0.3 })),
-  walnut: () => std('walnut', () => ({
-    map: streaks('walnut', '#604029', ['#38230f', '#472d1a', '#7c573a', '#2f1c0d'], 170, 23, 26), roughness: 0.55,
-  })),
+  walnut: () => std('walnut', () => {
+    const t = surface('walnut', 384, 576, { relief: 0.6 }), same = (m) => { const c = m.clone(); c.wrapS = c.wrapT = THREE.MirroredRepeatWrapping; c.needsUpdate = true; return c; };
+    return { map: same(t.map), normalMap: same(t.normalMap), roughnessMap: same(t.roughnessMap), roughness: 1 };
+  }),
   teak: () => std('teak', () => ({
     map: streaks('teak', '#90522a', ['#5a2c14', '#6f3a1b', '#a8683a', '#4b2410'], 240, 31, 12), roughness: 0.5,
   })),
@@ -192,6 +194,25 @@ export const mats = {
   greyBoard: () => std('greyBoard', () => ({ color: 0xc4c6c6, roughness: 0.75 })),
   stone: () => std('stone', () => ({ color: 0xb9ad98, roughness: 0.4 })),
   mirror: () => std('mirror', () => ({ color: 0xc9d2d4, roughness: 0.05, metalness: 0.95 })),
+  // Wash counter of the dining room
+  goldVeins: () => std('goldVeins', () => { const t = surface('goldVeins', 768, 640, { relief: 0.15 }); return { map: t.map, roughnessMap: t.roughnessMap, roughness: 1 }; }),
+  washPlank: () => std('washPlank', () => { const t = surface('plankTile', 384, 576, { relief: 1.1 }); return { map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 1, normalScale: new THREE.Vector2(0.7, 0.7), color: 0x928279 }; }),
+  washGranite: () => std('washGranite', () => { const t = surface('granite', 512, 384, { relief: 0.9 }); return { map: t.map, normalMap: t.normalMap, roughnessMap: t.roughnessMap, roughness: 0.55, normalScale: new THREE.Vector2(0.25, 0.25), color: 0xb4b4ba }; }),
+  washKnob: () => std('washKnob', () => ({ color: 0x7d5334, roughness: 0.5 })),
+  washChrome: () => std('washChrome', () => ({ color: 0xc6cacd, roughness: 0.1, metalness: 0.95 })),
+  // Bathroom fittings
+  chrome: () => std('chrome', () => ({ color: 0x8e9498, roughness: 0.13, metalness: 0.95 })),
+  sanitary: () => std('sanitary', () => ({ color: 0xf0efea, roughness: 0.12 })),
+  hose: () => std('hose', () => ({ color: 0x83888b, roughness: 0.4, metalness: 0.7 })),
+  dish: () => std('dish', () => ({ color: 0xc3cacd, roughness: 0.15, metalness: 0.25 })),
+  grille: () => std('grille', () => ({ color: 0xa9a59d, roughness: 0.7 })),
+  daylight: () => once('mat:daylight', () => new THREE.MeshBasicMaterial({ name: 'daylight', color: 0xfff6e6 })),
+  showerFace: () => std('showerFace', () => ({
+    map: canvasTexture('showerFace', 128, 128, (c, w, h) => {
+      c.fillStyle = '#6b6966'; c.fillRect(0, 0, w, h); c.fillStyle = '#3f3e3c';
+      for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) { c.beginPath(); c.arc(w * (0.07 + i * 0.0717), h * (0.07 + j * 0.0717), 1.1, 0, Math.PI * 2); c.fill(); }
+    }), roughness: 0.3, metalness: 0.6,
+  })),
 };
 
 /** Makes the { off, on } material pair used by Kit.addLit. */

@@ -4,6 +4,7 @@ import { Player } from './engine/player.js';
 import { createItem } from './models/index.js';
 import { quality, plain } from './engine/materials.js';
 import { HouseLight } from './engine/lighting.js';
+import { LiveMirrors } from './engine/mirror.js';
 
 const $ = (id) => document.getElementById(id);
 const T0 = performance.now(), marks = (window.marks = {}), mark = (k) => (marks[k] = Math.round(performance.now() - T0));
@@ -143,23 +144,52 @@ document.querySelectorAll('#floors button').forEach((b) => (b.onclick = () => { 
 $('start').onclick = () => { $('intro').hidden = true; document.body.classList.add('walking'); player.enabled = true; if (!touch) canvas.requestPointerLock?.()?.catch?.(() => {}); };
 
 // ---------- run ----------
-const timer = new THREE.Timer(); timer.connect(document);
+const timer = new THREE.Timer(), mirrors = new LiveMirrors(scene, renderer, touch); timer.connect(document);
 let slow = 0, frames = 0, acc = 0, mapAt = 0;
+// Keeps the picture smooth. It steps down on slow devices and tries one step up again after a calm while,
+// so a short busy moment does not leave the house in its simplest look. After a step up that was too heavy it waits longer each time.
+const top = { level: touch ? 1 : 3, ratio }; let fast = 0, triedAt = 0, settled = false, restUntil = 0, rest = 30000;
+const setRatio = (r) => { ratio = r; renderer.setPixelRatio(r); resize(); };
+function stepDown() {
+  if (triedAt && performance.now() - triedAt < 12000) { restUntil = performance.now() + rest; rest = Math.min(rest * 2, 600000); }
+  if (light.level === 3) setQuality(2); else if (ratio > 1) setRatio(Math.max(1, ratio * 0.8)); else if (light.level > 0) setQuality(light.level - 1); else if (ratio > 0.8) setRatio(0.8);
+}
+function stepUp() {
+  if (settled || performance.now() < restUntil || (light.level >= top.level && ratio >= top.ratio)) return; triedAt = performance.now();
+  if (ratio < 1) setRatio(Math.min(1, top.ratio)); else if (light.level < Math.min(2, top.level)) setQuality(light.level + 1); else if (ratio < top.ratio) setRatio(Math.min(top.ratio, ratio * 1.25)); else setQuality(light.level + 1);
+}
 function frame() {
   timer.update(); const raw = timer.getDelta(), dt = Math.min(0.05, raw);
   player.update(dt);
   floors.forEach((f) => { if (f.group.visible) f.fans.forEach((g) => (g.rotation.y -= dt * 5)); });
-  light.update(dt); light.render(dt); refresh();
+  // The main door stands closed and swings open when a visitor comes near
+  floors.forEach((f) => (f.doors || []).forEach((d) => {
+    const far = Math.hypot(player.x - d.at[0], player.y - d.at[1]), want = Math.abs(player.z - d.z) < 1.5 && far < (d.want ? 2.0 : 1.6); d.want = want; d.k ??= want ? 1 : 0;
+    d.k = Math.min(1, Math.max(0, d.k + (want ? dt : -dt) * 1.5)); const e = d.k * d.k * (3 - 2 * d.k); d.leaves.forEach((q) => (q.group.rotation.y = q.open * e));
+  }));
+  light.update(dt); mirrors.update(floorOf(player.floor), player.room, light.level); light.render(dt); refresh();
   if ((mapAt += raw) > 0.08) { mapAt = 0; drawMap(); }
   // Lower the drawing resolution if this phone cannot keep up.
   frames++; acc += raw;
-  if (acc > 1.5) { const ms = (acc / frames) * 1000; slow = ms > 38 ? slow + 1 : 0; if (slow >= 2) { slow = 0; if (light.level === 3) setQuality(2); else if (ratio > 1) { ratio = Math.max(1, ratio * 0.8); renderer.setPixelRatio(ratio); resize(); } else if (light.level > 0) setQuality(light.level - 1); else if (ratio > 0.8) { ratio = 0.8; renderer.setPixelRatio(ratio); resize(); } } window.tour.ms = ms; frames = acc = 0; }
+  if (document.hidden || !player.enabled) slow = fast = frames = acc = 0;
+  if (acc > 1.5) { const ms = (acc / frames) * 1000; slow = ms > 38 ? slow + 1 : 0; fast = ms < 21 ? fast + 1 : 0; if (slow >= 2) { slow = 0; stepDown(); } else if (fast >= 4) { fast = 0; stepUp(); } window.tour.ms = ms; frames = acc = 0; }
 }
 window.tour = { setQuality, light, player, floors, renderer, scene, camera, goFloor, refresh, frame, get ratio() { return ratio; } };
 load().then(async () => {
   mark('built');
-  light.ready(floors); player.setWorld(floors); goFloor('ground'); const q = /[?&]quality=(\d)/.exec(location.search); if (q) setQuality(Math.min(touch ? 1 : 3, +q[1]));
-  mark('lit'); await renderer.compileAsync(scene, camera); mark('compiled'); frame(); mark('first frame');
+  light.ready(floors); player.setWorld(floors); goFloor('ground'); const q = /[?&]quality=(\d)/.exec(location.search); if (q) { setQuality(Math.min(touch ? 1 : 3, +q[1])); settled = true; }
+  mark('lit'); await renderer.compileAsync(scene, camera);
+  // The higher quality levels draw into their own buffer first, which needs its own version of every shader
+  if (light.composer) { renderer.setRenderTarget(light.composer.renderTarget1); const both = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await both; }
+  mark('compiled');
+  // Draw everything once, unseen, and take the reflections of the entrance, so the first step outside does not pause
+  if (light.composer) {
+    const shown = floors.map((f) => f.group.visible), loose = []; floors.forEach((f) => (f.group.visible = true)); scene.traverse((o) => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; loose.push(o); } });
+    renderer.setRenderTarget(light.composer.renderTarget1); renderer.render(scene, camera); renderer.setRenderTarget(null); loose.forEach((o) => (o.frustumCulled = true)); floors.forEach((f, i) => (f.group.visible = shown[i]));
+    light.prepare(floors.map((f) => [f, (f.data.rooms || []).find((r) => r.name === 'Entrance')]).find((q) => q[1]));
+  }
+  // Send every surface to the graphics chip now, so nothing pauses when the main door opens or a new room comes into view
+  const sent = new Set(); scene.traverse((o) => { if (o.isMesh) for (const k of ['map', 'normalMap', 'roughnessMap', 'alphaMap']) { const t = o.material[k]; if (t && !sent.has(t)) { sent.add(t); renderer.initTexture(t); } } }); mark('surfaces'); frame(); mark('first frame');
   renderer.setAnimationLoop(frame);
   $('start').disabled = false; $('start').textContent = 'Start walking'; document.body.dataset.ready = '1';
 });

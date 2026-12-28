@@ -41,34 +41,42 @@ function barSection(depth, height) {
   return s;
 }
 
+// Dull black paint. A glossier one turns pale where the room lamp mirrors in the flat base.
+const matt = new THREE.MeshStandardMaterial({ name: 'lampBlack', color: 0x17181a, roughness: 0.9, metalness: 0 });
+
 export function create(options = {}) {
   const kit = new Kit();
-  const black = mats.black();
+  const black = matt;
   const copper = mats.copper();
   const strip = litPair('light2-strip',
     { color: 0xf2efe8, roughness: 0.5 },
-    { emissive: 0xffe6bd, emissiveIntensity: 2 });
+    { emissive: 0xffe6bd, emissiveIntensity: 3 });
 
   // Oval base in two steps.
   kit.add(black, slab(roundedRect(290, 125, 62), 92, 8));
   kit.add(black, slab(roundedRect(262, 100, 50), 12, 8), { p: [0, 0, 92] });
 
-  const barZ = 262;
+  // The two arms lean down a little, so the bar hangs just below the middle of the base
+  const barZ = 258;
+  const barY = -66;
+  const lean = Math.atan2(-barY, barZ - 100);
+  // The strip is turned towards the wall, so from the room the bar looks black, as in the photos
+  const turn = 0.42;
   for (const x of [-34, 34]) {
-    kit.add(copper, cyl(11, 11, 118, 10), { p: [x, 0, 160], r: [Math.PI / 2, 0, 0] });
+    kit.add(copper, cyl(11, 11, 168, 10), { p: [x, barY * 0.46, 176], r: [Math.PI / 2 + lean, 0, 0] });
     kit.add(copper, cyl(17, 17, 8, 12), { p: [x, 0, 107], r: [Math.PI / 2, 0, 0] });
   }
-  kit.add(copper, cyl(15, 15, 118, 12), { p: [0, 0, 214], r: [0, 0, Math.PI / 2] });
+  kit.add(copper, cyl(15, 15, 118, 12), { p: [0, barY * 0.8, barZ - 32], r: [0, 0, Math.PI / 2] });
 
   const depth = 62;
   const height = 30;
   const length = 924;
-  kit.add(black, slab(barSection(depth, height), length, 6), { p: [-length / 2, 0, barZ], r: [0, Math.PI / 2, 0] });
-  kit.addLit(strip, new THREE.BoxGeometry(length - 4, 4, depth * 0.52), { p: [0, -height / 2 - 1, barZ] });
+  kit.add(black, slab(barSection(depth, height), length, 6), { p: [-length / 2, barY, barZ], r: [turn, Math.PI / 2, 0] });
+  kit.addLit(strip, new THREE.BoxGeometry(length - 4, 4, depth * 0.52), { p: [0, barY - (height / 2 + 1) * Math.cos(turn), barZ - (height / 2 + 1) * Math.sin(turn)], r: [turn, 0, 0] });
   for (const side of [-1, 1]) {
     const cap = new THREE.SphereGeometry(1, 12, 8, 0, Math.PI).rotateY(Math.PI / 2);
     if (side < 0) cap.rotateY(Math.PI);
-    kit.add(copper, cap, { p: [side * (length / 2), 0, barZ], s: [38, height * 0.56, depth * 0.52] });
+    kit.add(copper, cap, { p: [side * (length / 2), barY, barZ], s: [38, height * 0.56, depth * 0.52] });
   }
 
   return finish(meta, kit.build(), options, {

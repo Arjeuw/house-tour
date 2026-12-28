@@ -33,7 +33,7 @@ export default {
     // Stair block
     { a: [-0.075, 0], b: [-0.075, 2.13], t: 0.15, left: STAIR, right: IN },
     { a: [0, 2.055], b: [4.25, 2.055], t: 0.15, left: STAIR, right: IN, openings: [
-      { kind: 'door', at: 0.04, w: 0.9, z0: 0.1, h: 2.03, style: 'white', hinge: 'a', swing: 'left', angle: 86, open: true },
+      { kind: 'door', at: 0.04, w: 0.9, z0: 0.1, h: 2.03, style: 'white', hinge: 'a', swing: 'left', angle: 86, open: true, threshold: 'grey' },
       { kind: 'window', at: 1.65, w: 0.96, z0: 0.72, h: 1.41, style: 'white2' }] },
     { a: [4.325, 0], b: [4.325, 2.13], t: 0.15, left: IN, right: STAIR },
     // RIGHT side: doorway to the front balcony, no door leaf

@@ -1,8 +1,19 @@
 // Turns one floor's data (see LAYOUT.md) into merged meshes, colliders and walkable surfaces.
 import * as THREE from 'three';
+import { tubeLight } from './tube.js';
+import { ceilingFan } from './fan.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Batch, rgb } from './geometry.js';
 import { withRelief } from './materials.js';
+import { plate } from './plates.js';
+import { lampGlow, lampStrength } from './wallGlow.js';
+import { edgeCove } from './coveGlow.js';
+import { panelDoor, lever } from './door.js';
+import { carvedDoors } from './loft.js';
+import { wallNiche, panelBox } from './niche.js';
+import { mainDoor } from './mainDoor.js';
+import { railing, newel } from './railing.js';
+import { threshold } from './threshold.js';
 
 export const inPoly = (x, y, p) => {
   let c = false;
@@ -49,7 +60,7 @@ function mergeModels(objects) {
 export function buildFloor(data, models = {}) {
   const B = new Batch(), Z = data.z, group = new THREE.Group();
   group.name = data.id;
-  const colliders = [], surfaces = [], fans = [], placed = [], detailed = [];
+  const colliders = [], surfaces = [], fans = [], placed = [], detailed = [], doors = [], detailedDoors = [];
   const rooms = data.rooms || [], walls = data.walls || [];
   const voids = data.voids || [];
   const overlaps = (v, p) => cells(p, [v]).total !== cells(p, []).total;
@@ -87,6 +98,8 @@ export function buildFloor(data, models = {}) {
     const up = c.top ? Z + c.top : 0;
     if (up) c.poly.forEach((q, i) => { const n = c.poly[(i + 1) % c.poly.length]; const cw = area(c.poly) > 0; const [a, b] = cw ? [q, n] : [n, q]; B.upright('wall', a, b, z, up, { colors: Array(4).fill(rgb(c.color || CEIL, 0.93)) }); });
   }
+  // Single painted faces that slope or have uneven sides. pts: four [x, y, z] corners, counter-clockwise from the side that shows.
+  for (const q of data.faces || []) B.quad('wall', ...q.pts.map(([x, y, z]) => [x, y, Z + z]), { colors: Array(4).fill(rgb(q.color || CEIL)) });
 
   // ---------- walls ----------
   const wallFrame = (w) => {
@@ -103,7 +116,32 @@ export function buildFloor(data, models = {}) {
     const cl = w.left || '#e4dfd6', cr = w.right || '#e4dfd6';
     const ops = [...(w.openings || [])].filter((o) => o.w > 0).sort((a, b) => a.at - b.at);
 
-    // One painted face, split where the room behind it changes, slightly darker near floor and ceiling.
+    // Slightly darker near floor and ceiling. The shade depends on the height only, so pieces side by side show no seam.
+    const shaded = (z0, z1, kind, col, draw) => {
+      const goesDown = kind & 1, open = kind & 2 || zt - Z < data.ceiling - 0.1, reaches = Math.abs(z1 - zt) < 0.02 && !open, rows = [z0];
+      if (z0 - Z < 0.02 && z1 - z0 > 0.45) rows.push(z0 + 0.35);
+      if (reaches && z1 - z0 > 0.8) rows.push(z1 - 0.4);
+      rows.push(z1);
+      const shade = (z) => (Math.abs(z - Z) < 0.02 ? (goesDown ? 1 : 0.8) : reaches && zt - z < 0.4 ? 1 - 0.13 * (1 - (zt - z) / 0.4) : 1);
+      for (let i = 0; i < rows.length - 1; i++) { const a = rgb(col, shade(rows[i])), b = rgb(col, shade(rows[i + 1])); draw(rows[i], rows[i + 1], [a, a, b, b]); }
+    };
+    // Free ends of this wall, and the sides of open passages in it. They get a full face with its own skirting.
+    const SK = 0.012, corners = [], turns = (s, dir, side) => corners.some((c) => c.dir === dir && Math.abs(c.s - s) < 1e-4 && c.sides.includes(side));
+    const insideOther = ([x, y]) => walls.some((o) => { if (o === w || Z + (o.z0 || 0) > zb + 0.01 || Z + (o.z0 || 0) + (o.h ?? data.ceiling) < zt - 0.3) return false; const g = wallFrame(o), px = x - o.a[0], py = y - o.a[1], u = px * g.dx + py * g.dy, v = Math.abs(px * g.nx + py * g.ny); return u > -0.001 && u < g.L + 0.001 && v < (o.t || 0.15) / 2 - 0.001; });
+    const cornerAt = (s, dir, room) => { const c = { s, dir, room, sides: [1, -1].filter((sd) => !insideOther(f.at(s - dir * 0.03, sd * (t / 2 + 0.03)))) }; corners.push(c); return c; };
+    const endFace = (c, z0, z1, col) => {
+      const { s, dir, room } = c, at = (k, out = 0) => f.at(s + dir * out, dir * k), q = f.at(s + dir * 0.08), hit = (l) => (l || []).some((v) => inPoly(q[0], q[1], v));
+      shaded(z0, z1, (hit(voids) ? 1 : 0) + (hit(data.openAbove) ? 2 : 0), col, (za, zc, colors) => B.upright('wall', at(t / 2), at(-t / 2), za, zc, { colors }));
+      if (!room || hit(voids)) return;
+      const base = Z + (room.z || 0), d = room.dado || (room.floor && !room.outdoor ? { mat: room.floor, h: 0.1 } : null);
+      if (room.wallTile && z0 < base + room.wallTile.h) B.upright(room.wallTile.mat, at(t / 2, SK / 2), at(-t / 2, SK / 2), Math.max(z0, base), Math.min(z1, base + room.wallTile.h));
+      if (d && z0 <= base + 0.01 && z1 > base + d.h) {
+        const l = t / 2 + (c.sides.includes(dir) ? SK : 0), r = -t / 2 - (c.sides.includes(-dir) ? SK : 0);
+        B.upright(d.mat, at(l, SK), at(r, SK), base, base + d.h); B.flat(d.mat, [at(l), at(r), at(r, SK), at(l, SK)], base + d.h, true);
+      }
+    };
+
+    // One painted face, split where the room behind it changes.
     const stairwell = (s, side) => { const q = f.at(s, side * (t / 2 + 0.08)), hit = (l) => (l || []).some((v) => inPoly(q[0], q[1], v)); return (hit(voids) ? 1 : 0) + (hit(data.openAbove) ? 2 : 0); };
     const face = (s0, s1, z0, z1, side, whole) => {
       if (s1 - s0 < 0.004 || z1 - z0 < 0.004) return;
@@ -119,16 +157,7 @@ export function buildFloor(data, models = {}) {
       const put = (m, a, b, za, zc, off, opt) => (side > 0 ? B.upright(m, P(a, off), P(b, off), za, zc, opt) : B.upright(m, P(b, off), P(a, off), za, zc, opt));
       if (mat) put(mat, s0, s1, z0, z1, o);
       else {
-        const rows = [z0];
-        if (z0 - Z < 0.02 && z1 - z0 > 0.45) rows.push(z0 + 0.35);
-        if (Math.abs(z1 - zt) < 0.02 && z1 - z0 > 0.8 && zt - Z > data.ceiling - 0.1) rows.push(z1 - 0.4);
-        rows.push(z1);
-        const kind = stairwell((s0 + s1) / 2, side), goesDown = kind & 1, goesUp = kind & 2;
-        const shade = (z) => (Math.abs(z - Z) < 0.02 ? (goesDown ? 1 : 0.8) : Math.abs(z - zt) < 0.02 ? (goesUp || zt - Z < data.ceiling - 0.1 ? 1 : 0.87) : 1);
-        for (let i = 0; i < rows.length - 1; i++) {
-          const a = rgb(col, shade(rows[i])), b = rgb(col, shade(rows[i + 1]));
-          put('wall', s0, s1, rows[i], rows[i + 1], o, { colors: [a, a, b, b] });
-        }
+        shaded(z0, z1, stairwell((s0 + s1) / 2, side), col, (za, zc, colors) => put('wall', s0, s1, za, zc, o, { colors }));
       }
       // skirting and wall tiles, by room
       const n = Math.max(1, Math.ceil((s1 - s0) / 0.02));
@@ -138,7 +167,11 @@ export function buildFloor(data, models = {}) {
         const off = o + side * 0.006, base = Z + (cur.z || 0);
         if (cur.wallTile && z0 < base + cur.wallTile.h) put(cur.wallTile.mat, start, end, Math.max(z0, base), Math.min(z1, base + cur.wallTile.h), off);
         const d = cur.dado || (cur.floor && !cur.outdoor ? { mat: cur.floor, h: 0.1 } : null);
-        if (d && z0 <= base + 0.01 && z1 > base + d.h) put(d.mat, start, end, base, base + d.h, off + side * 0.006);
+        if (d && z0 <= base + 0.01 && z1 > base + d.h) {
+          // Around a free corner the skirting runs on to meet the piece on the wall end. Its top edge closes the gap to the wall.
+          const e0 = start - (turns(start, -1, side) ? SK : 0), e1 = end + (turns(end, 1, side) ? SK : 0), edge = o + side * SK;
+          put(d.mat, e0, e1, base, base + d.h, edge); B.flat(d.mat, [P(e0), P(e1), P(e1, edge), P(e0, edge)], base + d.h, true);
+        }
       };
       for (let i = 0; i < n; i++) {
         const s = s0 + ((i + 0.5) / n) * (s1 - s0), q = P(s, o + side * 0.08), rm = voids.some((v) => inPoly(q[0], q[1], v)) ? undefined : roomAt(q[0], q[1]);
@@ -159,20 +192,29 @@ export function buildFloor(data, models = {}) {
     const capFor = (s, dir) => { const seen = roomAt(...f.at(s + dir * 0.12)); if (!seen) return cap; const at = (sd) => roomAt(...f.at(s - dir * 0.2, sd * (t / 2 + 0.08))) === seen; const l = at(1), r = at(-1); return l !== r ? { colors: Array(4).fill(rgb(l ? cl : cr, 0.95)) } : cap; };
     // An end that runs into another wall is hidden, so it is not drawn.
     const buried = (s) => { const [x, y] = f.at(s); return walls.some((o) => { if (o === w || (o.z0 || 0) > (w.z0 || 0) + 0.01) return false; const g = wallFrame(o), px = x - o.a[0], py = y - o.a[1], u = px * g.dx + py * g.dy, v = Math.abs(px * g.nx + py * g.ny); return Math.abs(g.dx * f.dx + g.dy * f.dy) < 0.5 && u > -0.01 && u < g.L + 0.01 && v < (o.t || 0.15) / 2 + 0.01 && Z + (o.z0 || 0) + (o.h ?? data.ceiling) >= zt - 0.3; }); };
-    if (!buried(0)) across(0.003, zb, zt, -1, capFor(0, -1)); if (!buried(f.L)) across(f.L - 0.003, zb, zt, 1, capFor(f.L, 1)); level(0, f.L, zt - 0.004, true); if (w.z0) level(0, f.L, zb, false);
+    for (const [s, dir, own] of [[0, -1, w.endA], [f.L, 1, w.endB]]) {
+      if (buried(s)) continue;
+      const room = roomAt(...f.at(s + dir * 0.12)), free = room && !w.leftMat && !w.rightMat && [-0.4, 0, 0.4].every((k) => !insideOther(f.at(s + dir * 0.015, k * t)));
+      if (!free) { across(s - dir * 0.003, zb, zt, dir, capFor(s, dir)); continue; }
+      const sees = (sd) => roomAt(...f.at(s - dir * 0.2, sd * (t / 2 + 0.08))) === room, l = sees(1), r = sees(-1);
+      endFace(cornerAt(s, dir, room), zb, zt, own || (l !== r ? (l ? cl : cr) : w.reveal || cr));
+    }
+    for (const o of ops) if (o.kind === 'gap' && (o.z0 || 0) < 0.02) for (const [s, dir] of [[Math.max(0, o.at), 1], [Math.min(f.L, o.at + o.w), -1]]) if (s > 0.01 && s < f.L - 0.01) cornerAt(s, dir, roomAt(...f.at(s + dir * 0.08)) || roomAt(...f.at(s, -t / 2 - 0.1)) || roomAt(...f.at(s, t / 2 + 0.1)));
+    level(0, f.L, zt - 0.004, true); if (w.z0) level(0, f.L, zb, false);
     for (const o of ops) {
       const s0 = Math.max(0, o.at), s1 = Math.min(f.L, o.at + o.w), oz = Z + (o.z0 || 0), ot = Math.min(zt, oz + o.h);
       solid(s, s0, zb, zt);
       solid(s0, s1, zb, oz); solid(s0, s1, ot, zt);
-      if (s0 > 0.01) across(s0, oz, ot, 1); if (s1 < f.L - 0.01) across(s1, oz, ot, -1);
+      for (const [q, dir] of [[s0, 1], [s1, -1]]) if (q > 0.01 && q < f.L - 0.01) { const c = o.kind === 'gap' && corners.find((k) => k.dir === dir && Math.abs(k.s - q) < 1e-4); if (c) endFace(c, oz, ot, w.reveal || cr); else across(q, oz, ot, dir); }
       if (oz > zb + 0.01) level(s0, s1, oz, true);
       if (ot < zt - 0.01) level(s0, s1, ot, false);
       if (o.kind === 'window') { windowIn(w, f, t, o, s0, s1, oz, ot); colliders.push({ a: f.at(s0), b: f.at(s1), t, z0: oz, z1: ot }); }
       else if (o.kind === 'door') doorIn(f, t, o, s0, s1, oz, ot);
+      if (o.kind === 'door' && oz <= Z + 0.25) threshold(B, f, t, o, s0, s1, oz, (sd) => roomAt(...f.at((s0 + s1) / 2, sd * (t / 2 + 0.1)))?.floor, data.tileOffset || [0, 0]);
       if (o.kind !== 'window' && oz <= Z + 0.25 && !(o.kind === 'door' && o.open === false)) {
         surfaces.push({ poly: [f.at(s0, t / 2 + 0.03), f.at(s1, t / 2 + 0.03), f.at(s1, -t / 2 - 0.03), f.at(s0, -t / 2 - 0.03)], z: oz, floor: data.id });
-        const sill = o.sillMat || (o.kind === 'door' ? 'plankTile' : roomAt(...f.at((s0 + s1) / 2, -t / 2 - 0.1))?.floor || 'tile');
-        B.flat(sill, [f.at(s0, t / 2), f.at(s1, t / 2), f.at(s1, -t / 2), f.at(s0, -t / 2)], oz + 0.002, true, undefined, data.tileOffset || [0, 0]);
+        const sill = o.sillMat || roomAt(...f.at((s0 + s1) / 2, -t / 2 - 0.1))?.floor || 'tile';
+        if (o.kind !== 'door') B.flat(sill, [f.at(s0, t / 2), f.at(s1, t / 2), f.at(s1, -t / 2), f.at(s0, -t / 2)], oz + 0.002, true, undefined, data.tileOffset || [0, 0]);
       } else if (o.kind === 'door') colliders.push({ a: f.at(s0), b: f.at(s1), t: 0.06, z0: oz, z1: ot });
       s = s1;
     }
@@ -219,8 +261,10 @@ export function buildFloor(data, models = {}) {
 
   function doorIn(f, t, o, s0, s1, z0, z1) {
     const st = o.style || 'white';
-    const M = { white: 'white', teak: 'teak', teakDouble: 'teak', slat: 'darkwood', bathGold: 'gold', grilleMetal: 'blackMetal' }[st] || 'white';
-    const F = st === 'slat' ? 'teak' : M, fw = 0.05;
+    if (st === 'teakDouble' && o.open !== false) { const d = mainDoor(B, f, t, o, s0, s1, z0, z1); d.leaves.forEach((q) => detailedDoors.push(q.group)); doors.push(d); return; }
+    if (!['slat', 'bathGold', 'grilleMetal'].includes(st)) { panelDoor(B, f, t, o, s0, s1, z0, z1); return; }
+    const M = { slat: 'darkwood', bathGold: 'gold', grilleMetal: 'blackMetal' }[st];
+    const F = st === 'slat' ? 'doorFrame' : M, fw = 0.05;
     for (const [a, b] of [[s0, s0 + fw], [s1 - fw, s1]]) B.beam(F, f.at(a), f.at(b), t + 0.02, z0, z1);
     B.beam(F, f.at(s0), f.at(s1), t + 0.02, z1 - fw, z1);
     const side = o.swing === 'left' ? 1 : -1, edge = (side * t) / 2;
@@ -235,22 +279,18 @@ export function buildFloor(data, models = {}) {
         for (let i = 1; i < 7; i++) bm(M, (W * i) / 7 - 0.012, (W * i) / 7 + 0.012, 0.02, mid, hi);
         return;
       }
-      bm(M, 0, W, th, lo, hi);
-      if (st === 'slat') { for (let i = 1; i < 20; i++) bm('black', W * 0.02, W * 0.8, th + 0.006, lo + ((hi - lo) * i) / 20, lo + ((hi - lo) * i) / 20 + 0.012); bm('black', W * 0.8, W * 0.97, th + 0.008, lo, hi); }
-      else if (st !== 'bathGold') {
-        const cols = 2, zs = st === 'white' ? [[0.05, 0.22], [0.26, 0.43], [0.52, 0.95]] : [[0.05, 0.3], [0.36, 0.62], [0.68, 0.95]];
-        const line = st === 'white' ? 'taupe' : 'darkwood';
-        for (let i = 0; i < cols; i++) for (const [a, b] of zs) {
-          const x0 = W * (0.12 + i * 0.4), x1 = x0 + W * 0.34, za = lo + (hi - lo) * a, zb = lo + (hi - lo) * b, l = 0.008;
-          bm(line, x0, x1, th + 0.004, za, za + l); bm(line, x0, x1, th + 0.004, zb - l, zb); bm(line, x0, x0 + l, th + 0.004, za, zb); bm(line, x1 - l, x1, th + 0.004, za, zb);
-          bm(M, x0 + 0.03, x1 - 0.03, th + 0.012, za + 0.03, zb - 0.03);
-        }
-      }
-      bm('steel', W - 0.09, W - 0.05, th + 0.02, lo + 0.95, lo + 1.12); bm('steel', W - 0.19, W - 0.06, th + 0.09, lo + 1.04, lo + 1.06);
+      if (st === 'slat') {
+        // Horizontal boards standing proud of a dark core, a plain dark strip on the lock side, and a plain gold-brown back. See room1 (7) and Bathroom1 (2).
+        const n = 25, p = (hi - lo) / n, x1 = W * 0.78;
+        bm('doorDark', 0.002, W - 0.004, 0.022, lo, hi, -0.003); bm('gold', 0, W - 0.004, 0.012, lo, hi, 0.014); bm('doorDark', x1, W - 0.004, 0.006, lo, hi, -0.017); bm('doorFrame', W - 0.004, W, th, lo, hi);
+        for (let i = 0; i < n; i++) bm('slatWood', 0, x1 - 0.004, 0.006, lo + i * p + (i ? 0.005 : 0), lo + (i + 1) * p - (i < n - 1 ? 0.005 : 0), -0.017);
+      } else bm(M, 0, W, th, lo, hi);
+      const hr = st === 'slat' ? W * 0.89 : W - 0.07, hz = lo + 1.0, Q = (r, off, z) => [...P(r, off), z];
+      lever(B, P, hr, hz, th);
+      if (st === 'slat') { const z = hz + 0.4, o = th / 2; bm('satin', hr - 0.03, hr + 0.03, 0.006, z - 0.018, z + 0.018, o + 0.003); B.rod('satin', Q(hr - 0.028, o + 0.014, z), Q(hr + 0.045, o + 0.014, z), 0.006, { n: 8 }); B.rod('satin', Q(hr - 0.01, o + 0.014, z), Q(hr - 0.01, o + 0.034, z), 0.005, { n: 8 }); }
     };
     const W = s1 - s0 - 2 * fw;
-    if (st === 'teakDouble') { leaf(s0 + fw, 1, W / 2); leaf(s1 - fw, -1, W / 2); }
-    else if (o.hinge === 'b') leaf(s1 - fw, -1, W); else leaf(s0 + fw, 1, W);
+    if (o.hinge === 'b') leaf(s1 - fw, -1, W); else leaf(s0 + fw, 1, W);
   }
 
   const wallAt = (x, y, z, max = 0.35) => {
@@ -279,19 +319,24 @@ export function buildFloor(data, models = {}) {
     } else B.box(c ? 'wall' : b.mat || 'white', b.x, b.y, Z + (b.z || 0), b.w, b.d, b.h, c ? { colors: c } : {});
     if (b.solid) colliders.push({ box: [b.x, b.y, b.x + b.w, b.y + b.d], z0: Z + (b.z || 0), z1: Z + (b.z || 0) + b.h });
   }
+  for (const b of data.slabs || []) B.slab(b.color ? 'wall' : b.mat, b.outline.map(([x, z]) => [x, Z + z]), b.y, b.d, { turn: b.turn, colors: b.color ? rgb(b.color) : undefined });
+  for (const [list, draw] of [[data.niches, wallNiche], [data.panelBoxes, panelBox]]) for (const q of list || []) draw(B, { ...q, at: [q.at[0], q.at[1], Z + q.at[2]] });
+  for (const c of data.carved || []) carvedDoors(B, { ...c, at: [c.at[0], c.at[1], Z + c.at[2]] });
+  // Round vent holes high on the walls: open and dark, or closed with a pale cap
+  for (const v of data.vents || []) { const q = (d) => [v.at[0] + v.n[0] * d, v.at[1] + v.n[1] * d, Z + v.at[2]]; if (v.cap) B.rod('white', q(0), q(0.005), 0.027, { n: 18 }); else { B.rod('white', q(0), q(0.0012), 0.0275, { n: 18 }); B.rod('doorDark', q(0.0008), q(0.0018), 0.0245, { n: 18 }); } }
   // Switch and socket plates. They are only shown, not clickable, in this version.
   for (const q of data.plates || []) {
     const hit = wallAt(q.x, q.y, Z + q.z); if (!hit) continue;
-    const { f, side, t } = hit, o = side * (t / 2 + 0.008), w = q.w || 0.15, h = q.h || 0.09, P = (d) => f.at(hit.s + d, o), z = Z + q.z;
-    B.beam('white', P(-w / 2), P(w / 2), 0.014, z - h / 2, z + h / 2);
-    B.beam('wall', f.at(hit.s - w * 0.4, o + side * 0.008), f.at(hit.s + w * 0.4, o + side * 0.008), 0.002, z - h * 0.28, z + h * 0.28, 0, { colors: Array(4).fill(rgb('#d9d6d0')) });
+    const { f, side, t } = hit;
+    plate(B, [...f.at(hit.s, (side * t) / 2), Z + q.z], [f.nx * side, f.ny * side], q);
   }
+  const mirrors = [];
   for (const p of data.panels || []) {
     const mat = { lattice: 'lattice', grille: 'latticeBlack', net: 'net', mirror: 'mirror' }[p.kind] || p.mat || 'white';
     const L = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]), z0 = Z + (p.z0 || 0), z1 = z0 + p.h;
     const k = p.kind === 'net' ? 0.5 : p.repeat || Math.min(0.32, p.h, Math.max(L, 0.1)), nu = Math.max(1, Math.round(L / k)), nv = Math.max(1, Math.round(p.h / (k * 1)));
     const uv = [[nu / 1, 0], [0, 0], [0, nv], [nu, nv]];
-    if (p.kind === 'mirror') { B.beam('mirror', p.a, p.b, 0.005, z0, z1); continue; }
+    if (p.kind === 'mirror') { B.beam('mirror', p.a, p.b, 0.005, z0, z1); mirrors.push({ a: p.a, b: p.b, z0, z1 }); continue; }
     B.upright(mat, p.a, p.b, z0, z1, { uv });
     if (p.kind !== 'net' && p.frame !== false) {
       const m = p.frameMat || (p.kind === 'grille' ? 'blackMetal' : 'darkwood'), g = Math.min(0.045, p.h / 6), d = [(p.b[0] - p.a[0]) / L, (p.b[1] - p.a[1]) / L];
@@ -312,7 +357,7 @@ export function buildFloor(data, models = {}) {
     }
     const run = ax === 'x' ? s.w : s.d, step = run / n;
     for (let i = 0; i < n; i++) {
-      const top = z0 + s.rise * (i + 1), at = sg > 0 ? i * step : run - (i + 1) * step, under = Math.max(z0 - 0.0, top - s.rise - (n > 1 ? 0.13 : 0.12));
+      const top = z0 + s.rise * (i + 1), at = sg > 0 ? i * step : run - (i + 1) * step, under = Math.max(z0 - 0.0, top - s.rise - (s.under ?? (n > 1 ? 0.13 : 0.12)));   // s.under: slab thickness below each step
       const [x, y, w, d] = ax === 'x' ? [s.x + at, s.y, step, s.d] : [s.x, s.y + at, s.w, step];
       // Riser in the stair finish, dark side band, white plaster underneath
       const front = ax === 'x' ? (sg > 0 ? 'l' : 'r') : sg > 0 ? 'u' : 'd', h = top - under - 0.0225, sides = ax === 'x' ? 'ud' : 'lr', back = { l: 'r', r: 'l', u: 'd', d: 'u' }[front];
@@ -320,7 +365,7 @@ export function buildFloor(data, models = {}) {
       B.box(riser, x, y, under, w, d, h, { skip: only(front) }); B.box(s.sideMat || 'black', x, y, under, w, d, h, { skip: only(sides) });
       B.box('wall', x, y, under, w, d, h, { skip: only('b' + back), colors: rgb('#e9e5dd') });
       // Stepped border on the walls beside the flight: 'a' is the side with the lower coordinate, 'b' the other
-      for (const sd of s.skirt || '') { const q = 0.012, hi = s.rise + (s.skirtTrim === sd && i === n - 1 ? 0 : 0.1), bm = s.skirtMat || 'black'; if (ax === 'x') B.box(bm, x + 0.001, sd === 'a' ? y : y + d - q, top - s.rise + 0.01, w - 0.002, q, hi - 0.01); else B.box(bm, sd === 'a' ? x : x + w - q, y + 0.001, top - s.rise + 0.01, q, d - 0.002, hi - 0.01); }
+      for (const sd of s.skirt || '') { if (s.skirtFrom && s.skirtFrom[sd] > (ax === 'x' ? x + w / 2 : y + d / 2)) continue; const q = 0.012, hi = s.rise + (s.skirtTrim === sd && i === n - 1 ? 0 : 0.1), bm = s.skirtMat || 'black'; if (ax === 'x') B.box(bm, x + 0.001, sd === 'a' ? y : y + d - q, top - s.rise + 0.01, w - 0.002, q, hi - 0.01); else B.box(bm, sd === 'a' ? x : x + w - q, y + 0.001, top - s.rise + 0.01, q, d - 0.002, hi - 0.01); }
       const nose = 0.02, X = ax === 'x' ? x - (sg > 0 ? nose : 0) : x, Y = ax === 'y' ? y - (sg > 0 ? nose : 0) : y;
       B.box(mat, X, Y, top - 0.022, w + (ax === 'x' ? nose : 0), d + (ax === 'y' ? nose : 0), 0.022);
     }
@@ -331,28 +376,13 @@ export function buildFloor(data, models = {}) {
 
   // ---------- railings: black bars, lattice panels, wood top rail ----------
   for (const r of data.railings || []) {
-    const H = r.h || 0.95, rail = r.railMat || 'teak', bm = r.barMat || 'blackMetal';
+    const H = (r.h || 0.95) + 0.025;
     for (let i = 0; i < r.pts.length - 1; i++) {
-      const a = r.pts[i], b = r.pts[i + 1], za = Z + (a[2] || 0), zb = Z + (b[2] || 0), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (L < 0.02) continue;
-      const P = (k, z) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, za + (zb - za) * k + z];
-      B.bar(rail, P(0, H), P(1, H), 0.075, 0.05); B.bar(bm, P(0, H - 0.05), P(1, H - 0.05), 0.04, 0.03); B.bar(bm, P(0, 0.1), P(1, 0.1), 0.04, 0.03);
-      const n = Math.max(1, Math.round(L / 0.125)); let skip = -1;
-      for (let j = 0; j <= n; j++) {
-        const k = j / n;
-        if (r.panels && n > 6 && j % 7 === 3 && j + 2 <= n) {
-          const k2 = (j + 2) / n, p = P(k, 0.12), q = P(k2, 0.12), top = H - 0.17;
-          B.quad('lattice', p, q, [q[0], q[1], q[2] + top], [p[0], p[1], p[2] + top], { uv: [[0, 0], [1, 0], [1, 3], [0, 3]] }); skip = j + 1;
-        }
-        if (j === skip) continue;
-        const p = P(k, 0); B.box(bm, p[0] - 0.011, p[1] - 0.011, p[2] + 0.1, 0.022, 0.022, H - 0.14, { skip: 'tb' });
-      }
+      const a = r.pts[i], b = r.pts[i + 1], za = Z + (a[2] || 0), zb = Z + (b[2] || 0); if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.02) continue;
+      railing(B, a, b, Z, { H, foot: r.foot, panels: r.panels, layout: r.layout, bar: r.barMat });
       colliders.push({ a: a.slice(0, 2), b: b.slice(0, 2), t: 0.05, z0: Math.min(za, zb), z1: Math.max(za, zb) + H });
     }
-    if (r.posts !== false) for (const p of r.posts || [r.pts[0], r.pts[r.pts.length - 1]]) {
-      const z = Z + (p[2] || 0);
-      B.box(bm, p[0] - 0.04, p[1] - 0.04, z, 0.08, 0.08, H - 0.2); B.box(rail, p[0] - 0.055, p[1] - 0.055, z + H - 0.24, 0.11, 0.11, 0.3); B.box(rail, p[0] - 0.07, p[1] - 0.07, z + H + 0.04, 0.14, 0.14, 0.035);
-    }
+    if (r.posts !== false) for (const p of r.posts || [r.pts[0], r.pts[r.pts.length - 1]]) newel(B, p[0], p[1], Z + (p[2] || 0), r.postTop || H + 0.06, r.barMat);
   }
 
   // ---------- lights ----------
@@ -378,23 +408,37 @@ export function buildFloor(data, models = {}) {
       if (!lit) continue;
       glowFlat(l.x, l.y, z - 0.012, r * 4, c, 0.4);
       const hit = l.kind === 'downlight' && wallBy(l.x, l.y, z - 0.3, 0.6);
-      if (hit) wallGlow(hit, z - 0.4, 1.2, 1.2, c, 0.13);
+      if (hit) lampGlow(B, 'fan', hit, roomAt, z, l.tone === 'cool' ? '#e6f0ff' : '#ffe0ae', l.k ?? lampStrength(hit, 1.6));
       const rm = roomAt(l.x, l.y);
       if (rm && onFloor(l.x, l.y, 0.7)) glowFlat(l.x, l.y, Z + (rm.z || 0) + 0.012, l.kind === 'spot' ? 0.6 : 0.95, c, 0.045);
     } else if (l.kind === 'tube' || l.kind === 'bar') {
       const len = l.len || (l.kind === 'bar' ? 0.4 : 1.15), hit = wallBy(l.x, l.y, z, 0.35);
-      const d = hit ? [hit.f.dx, hit.f.dy] : l.axis === 'y' ? [0, 1] : [1, 0], a = [l.x - (d[0] * len) / 2, l.y - (d[1] * len) / 2], b = [l.x + (d[0] * len) / 2, l.y + (d[1] * len) / 2];
-      B.beam(lit ? lamp : 'white', a, b, l.kind === 'bar' ? 0.018 : 0.035, z - 0.014, z + 0.014);
-      if (hit && lit) { wallGlow(hit, z, len * 2.1, 1.3, c, 0.2); }
+      if (hit) {
+        const f = hit.f, sd = hit.side, bar = l.kind === 'bar';
+        tubeLight(B, { O: [...f.at(hit.s, sd * (hit.t / 2)), z], D: [f.dx, f.dy, 0], N: [f.nx * sd, f.ny * sd, 0], U: [0, 0, 1], len, size: bar ? 0.85 : 1, lit, warm: l.tone !== 'cool', body: l.body !== false, base: l.base || 0, box: bar ? null : l.box || (len < 0.9 ? 'square' : 'round') });
+        // Wide soft light on the wall, and a brighter band close to the tube
+        if (lit) { wallGlow(hit, z, len * 2.1, 1.3, c, 0.18); wallGlow(hit, z, len * 1.3, bar ? 0.2 : 0.42, c, bar ? 0.26 : 0.42); }
+      } else {
+        const d = l.axis === 'y' ? [0, 1, 0] : [1, 0, 0];
+        tubeLight(B, { O: [l.x, l.y, z + 0.018], D: d, N: [0, 0, -1], U: [d[1], d[0], 0], len, lit, warm: l.tone !== 'cool' });
+      }
     } else if (/^Light\d$/.test(l.kind)) {
-      const hit = l.kind === 'Light5' || l.kind === 'Light6' ? null : wallBy(l.x, l.y, z, 0.4);
+      let hit = l.kind === 'Light5' || l.kind === 'Light6' ? null : wallBy(l.x, l.y, z, 0.4);
+      // Its wall belongs to the next floor: x and y are then on the wall face, and `normal` points into the room
+      if (!hit && l.kind === 'Light3' && l.normal) { const [nx, ny] = l.normal, dx = -ny, dy = nx; hit = { s: 50, side: 1, t: 0, f: { L: 100, dx, dy, nx, ny, at: (s, o = 0) => [l.x + dx * (s - 50) + nx * o, l.y + dy * (s - 50) + ny * o] } }; }
       placed.push({ ...l, hit, zAbs: z });
-      if (hit && lit) wallGlow(hit, l.kind === 'Light2' ? z - 0.22 : z + 0.08, l.kind === 'Light2' ? 1.0 : 1.3, l.kind === 'Light2' ? 0.9 : 1.3, c, 0.2);
+      if (hit && lit) {
+        // z is the middle of the wall plate. The strip of Light2 hangs a little lower.
+        if (l.kind === 'Light2') lampGlow(B, 'bar', hit, roomAt, z - 0.024, '#ffe3ad', l.k ?? lampStrength(hit, 4.2));
+        else if (l.kind === 'Light3') lampGlow(B, 'loops', hit, roomAt, z, '#e9fff2', l.k ?? lampStrength(hit, 2));
+        else wallGlow(hit, z + 0.08, 1.3, 1.3, c, 0.2);
+      }
       if (!hit && lit) { const rm = roomAt(l.x, l.y); if (rm && onFloor(l.x, l.y, 0.8)) glowFlat(l.x, l.y, Z + (rm.z || 0) + 0.012, 1.1, c, 0.08); }
     }
   }
   // Hidden cove light: a bright edge and a soft fade across the ceiling.
   for (const v of data.coves || []) {
+    if (v.to) { edgeCove(B, v, Z); continue; }
     const z = Z + v.z - 0.014, W = v.width || 0.42, q = rgb(v.tone === 'cool' ? '#e4efff' : v.tone === 'amber' ? '#ffb01e' : '#ffc04a', 1.1 + (v.k || 0.75) * 0.5), pts = v.pts, n = pts.length, sg = v.closed ? Math.sign(area(pts)) : 1;
     const sides = v.glow === 'both' || !v.closed ? [1, -1] : v.glow === 'out' ? [-1] : [1];
     // Point at distance w beside corner i, on the bisector, so neighbouring strips meet cleanly.
@@ -426,14 +470,10 @@ export function buildFloor(data, models = {}) {
 
   B.meshes().forEach((m) => group.add(m));
 
+  detailedDoors.forEach((g) => group.add(g));
   // ---------- fans ----------
   for (const f of data.fans || []) {
-    const R = f.r || 0.6, F = new Batch(), z = 0, col = rgb(f.color || '#2b2522'), top = (f.top || (roomAt(f.x, f.y)?.ceiling ?? data.ceiling)) - f.z;
-    F.box('wall', -0.07, -0.07, z - 0.05, 0.14, 0.14, 0.12, { colors: col }); F.box('wall', -0.02, -0.02, 0.05, 0.04, 0.04, Math.max(0.05, top - 0.05), { colors: col });
-    for (let i = 0; i < 3; i++) {
-      const a = (i * 2 * Math.PI) / 3, d = [Math.cos(a), Math.sin(a)], n = [-d[1], d[0]], p = (r, s, h) => [d[0] * r + n[0] * s, d[1] * r + n[1] * s, h], o = { colors: [col, col, col, col] };
-      F.quad('wall', p(0.05, 0.045, 0), p(R, 0.065, 0), p(R, -0.05, 0.02), p(0.05, -0.045, 0.02), o); F.quad('wall', p(0.05, -0.045, 0.02), p(R, -0.05, 0.02), p(R, 0.065, 0), p(0.05, 0.045, 0), o);
-    }
+    const F = new Batch(); ceilingFan(F, f, (f.top || (roomAt(f.x, f.y)?.ceiling ?? data.ceiling)) - f.z);
     const g = new THREE.Group(); F.meshes().forEach((m) => { m.userData.moving = true; g.add(m); });
     g.position.set(f.x, Z + f.z, f.y); group.add(g); fans.push(g);
   }
@@ -459,5 +499,5 @@ export function buildFloor(data, models = {}) {
     if (i.solid) colliders.push({ box: i.solid, z0: Z + (i.z || 0), z1: Z + (i.z || 0) + 2 });
   }
   mergeModels(detailed).forEach((m) => group.add(m));
-  return { id: data.id, data, group, colliders, surfaces, fans };
+  return { id: data.id, data, group, colliders, surfaces, fans, mirrors, doors };
 }

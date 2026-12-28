@@ -52,11 +52,11 @@ export default {
     { id: 'stairs2', name: 'Stairs 2', poly: rect(0, 0, 4.25, 2.18), ceiling: null, floor: 'marble', photos: ['stairs2', 'hall2/hall laptop plus cupboard'] },
     { id: 'room2', name: 'Bedroom 2', poly: rect(-3.5, 1.3, -0.15, 5), ceiling: 3.05, ceilingColor: '#dfe3e6', floor: 'marble', photos: ['Room2', 'Room2/room2 ceiling'] },
     { id: 'vest2', name: 'Bedroom 2 dressing', poly: rect(-3.5, 0, -2.6, 1.3), ceiling: 2.114, ceilingColor: WHITE, floor: 'marble', photos: ['Room2'] },
-    { id: 'bath2', name: 'Bathroom 2', poly: rect(-2.48, 0, -0.15, 1.18), ceiling: 3.05, floor: 'darkTile', wallTile: { mat: 'greyWall', h: 2.1 }, dado: { mat: 'darkTile', h: 0.56 }, photos: ['Room2/room2 bathroom'] },
+    { id: 'bath2', name: 'Bathroom 2', poly: rect(-2.48, 0, -0.15, 1.18), ceiling: 3.05, floor: 'darkTile', wallTile: { mat: 'greyWall', h: 2.1 }, dado: { mat: 'darkTile', h: 0.6 }, photos: ['Room2/room2 bathroom'] },
     { id: 'balcony2', name: 'Bedroom 2 balcony', poly: rect(-4.48, -0.2, -3.7, 3.43), ceiling: 2.25, ceilingColor: '#d9cfb9', floor: 'marble', outdoor: true, photos: ['Room2/room2 balcony'] },
     { id: 'room3', name: 'Bedroom 3', poly: [[4.4, 0], [7.26, 0], [8, 0.81], [8, 3.7], [4.4, 3.7]], ceiling: 3.05, ceilingColor: '#ebe6da', floor: 'marble', photos: ['Room3'] },
     { id: 'vest3', name: 'Bedroom 3 dressing', poly: rect(6.89, 3.7, 8, 5), ceiling: 2.114, ceilingColor: WHITE, floor: 'marble', photos: ['Room3'] },
-    { id: 'bath3', name: 'Bathroom 3', poly: rect(4.4, 3.82, 6.77, 5), ceiling: 3.05, floor: 'darkTile', wallTile: { mat: 'taupe', h: 2.1 }, dado: { mat: 'darkTile', h: 0.56 }, photos: ['Room3/room3 bathroom'] },
+    { id: 'bath3', name: 'Bathroom 3', poly: rect(4.4, 3.82, 6.77, 5), ceiling: 3.05, floor: 'darkTile', wallTile: { mat: 'taupe', h: 2.1 }, dado: { mat: 'darkTile', h: 0.6 }, photos: ['Room3/room3 bathroom'] },
     { id: 'balcony3', name: 'Bedroom 3 balcony', poly: [[8.2, 0.81], [9.1, 0.81], [9.1, 5.55], [8, 5.55], [8, 5.2], [8.2, 5.2]], ceiling: 2.45, ceilingColor: MOSS_CEIL, floor: 'marble', outdoor: true, photos: ['Room3/room3 balcony'] },
   ],
   walls: [
@@ -75,7 +75,7 @@ export default {
     wall([4.325, 5.1], [6.83, 5.1], 0.2, BATH3, OUT, [win(4.47, 5.07, 'bath', 1.62)], EDGE),
     wall([6.83, 5.1], [8.2, 5.1], 0.2, VEST3, OUT, [], EDGE),
     // LEFT outer wall
-    wall([-3.6, -0.2], [-3.6, 1.24], 0.2, PALE, OUT, [door(0.34, 1.1, 'white', 'a', 'left')], EDGE),
+    wall([-3.6, -0.2], [-3.6, 1.24], 0.2, PALE, OUT, [{ ...door(0.34, 1.1, 'white', 'a', 'left'), threshold: 'granite' }], EDGE),
     wall([-3.6, 1.24], [-3.6, 5.2], 0.2, PALE, OUT, [win(1.61, 2.62, 'white2')], EDGE),
     // Bedroom 2: hall wall, bathroom wall, dressing partition
     wall([-0.075, 0], [-0.075, 1.24], 0.15, HALL, BATH2),
@@ -139,11 +139,11 @@ export default {
     { a: [8.59, 0.71], b: [8.89, 0.71], z0: 0.24, h: 1.95, kind: 'grille', mat: 'blackMetal' },
     { a: [-2.85, 0.012], b: [-3.25, 0.012], z0: 0.67, h: 1.24, kind: 'mirror' },
     { a: [7.25, 4.988], b: [7.65, 4.988], z0: 0.67, h: 1.24, kind: 'mirror' },
-    { a: [-1.95, 0.012], b: [-2.4, 0.012], z0: 1.18, h: 0.7, kind: 'mirror' },
-    { a: [6.22, 4.988], b: [6.67, 4.988], z0: 1.18, h: 0.7, kind: 'mirror' },
+    { a: [-1.99, 0.01], b: [-2.41, 0.01], z0: 1.34, h: 0.455, kind: 'mirror' },
+    { a: [6.27, 4.99], b: [6.69, 4.99], z0: 1.34, h: 0.455, kind: 'mirror' },
   ],
   fans: [
-    { x: 2.13, y: 3.61, z: 2.68, color: '#241f1d', r: 0.62 }, { x: -2.0, y: 3.17, z: 2.75, color: '#5f93b0', r: 0.62 }, { x: 6.32, y: 1.86, z: 2.7, color: '#6f7a66', r: 0.62 },
+    { x: 2.13, y: 3.61, z: 2.68, r: 0.62, color: '#1f1d1d', blade: '#2a211d', disc: '#101011', trim: true, gloss: true, hub: 0.062, deep: 0.08 }, { x: -2.0, y: 3.17, z: 2.75, r: 0.62, color: '#89b0c6', blade: '#6896b3', disc: '#151617' }, { x: 6.32, y: 1.86, z: 2.7, r: 0.62, color: '#7f8a62', blade: '#667660', disc: '#1f1d19' },
   ],
   boxes: [
     // Black granite ledge under the stairwell railing, and the edge of the top step: stairs1 (3)
@@ -172,16 +172,6 @@ export default {
     ...wardrobe(4.4, 1.62, 3.28, [3.28, 3.7]),
     { x: 6.87, y: 3.68, z: 2.21, w: 1.13, d: 0.02, h: 0.81, mat: 'darkwood', name: 'Loft cupboard' }, { x: 7.435, y: 3.677, z: 2.22, w: 0.005, d: 0.003, h: 0.79, mat: 'black' },
     ...vanity(6.89, 8, 5, -1),
-    // Bathroom 2: toilet, basin, rain shower, mixer, towel rack
-    { x: -0.92, y: 0.56, z: 0, w: 0.38, d: 0.6, h: 0.4, mat: 'ceramic', solid: true, name: 'Toilet' }, { x: -0.92, y: 0.98, z: 0.4, w: 0.38, d: 0.2, h: 0.38, mat: 'ceramic' }, { x: -0.94, y: 0.54, z: 0.4, w: 0.42, d: 0.46, h: 0.035, mat: 'white' },
-    { x: -2.42, y: 0, z: 0.72, w: 0.44, d: 0.36, h: 0.13, mat: 'ceramic', solid: true, name: 'Basin' }, { x: -2.38, y: 0.06, z: 0.845, w: 0.36, d: 0.26, h: 0.008, color: '#dfe2e2' }, { x: -2.22, y: 0.06, z: 0.42, w: 0.05, d: 0.05, h: 0.3, mat: 'ceramic' }, { x: -2.215, y: 0.02, z: 0.85, w: 0.03, d: 0.13, h: 0.09, mat: 'steel' },
-    { x: -1.35, y: 0, z: 2.2, w: 0.03, d: 0.42, h: 0.03, mat: 'steel' }, { x: -1.445, y: 0.3, z: 2.17, w: 0.22, d: 0.22, h: 0.015, mat: 'steel' }, { x: -1.44, y: 0, z: 0.95, w: 0.22, d: 0.09, h: 0.06, mat: 'steel' }, { x: -1.35, y: 0, z: 0.8, w: 0.03, d: 0.16, h: 0.03, mat: 'steel' },
-    ...[0, 1, 2, 3].map((i) => ({ x: -0.2 - i * 0.05, y: 0.12, z: 1.66 + i * 0.05, w: 0.02, d: 0.52, h: 0.015, mat: 'steel' })),
-    // Bathroom 3
-    { x: 4.82, y: 3.84, z: 0, w: 0.38, d: 0.6, h: 0.4, mat: 'ceramic', solid: true, name: 'Toilet' }, { x: 4.82, y: 3.82, z: 0.4, w: 0.38, d: 0.2, h: 0.38, mat: 'ceramic' }, { x: 4.8, y: 4.0, z: 0.4, w: 0.42, d: 0.46, h: 0.035, mat: 'white' },
-    { x: 6.24, y: 4.64, z: 0.72, w: 0.44, d: 0.36, h: 0.13, mat: 'ceramic', solid: true, name: 'Basin' }, { x: 6.28, y: 4.68, z: 0.845, w: 0.36, d: 0.26, h: 0.008, color: '#dfe2e2' }, { x: 6.44, y: 4.89, z: 0.42, w: 0.05, d: 0.05, h: 0.3, mat: 'ceramic' }, { x: 6.445, y: 4.85, z: 0.85, w: 0.03, d: 0.13, h: 0.09, mat: 'steel' },
-    { x: 5.62, y: 4.58, z: 2.2, w: 0.03, d: 0.42, h: 0.03, mat: 'steel' }, { x: 5.525, y: 4.48, z: 2.17, w: 0.22, d: 0.22, h: 0.015, mat: 'steel' }, { x: 5.53, y: 4.91, z: 0.95, w: 0.22, d: 0.09, h: 0.06, mat: 'steel' }, { x: 5.62, y: 4.84, z: 0.8, w: 0.03, d: 0.16, h: 0.03, mat: 'steel' },
-    ...[0, 1, 2, 3].map((i) => ({ x: 4.43 + i * 0.05, y: 4.36, z: 1.66 + i * 0.05, w: 0.02, d: 0.52, h: 0.015, mat: 'steel' })),
     // Bedroom 3 balcony: up and down wall light body
     { x: 8.2, y: 2.1, z: 1.54, w: 0.07, d: 0.08, h: 0.12, mat: 'blackMetal', name: 'Balcony wall light' },
   ],
@@ -199,7 +189,7 @@ export default {
     // Stairs 2. The pendants, wall light and tube hang above the second floor surface.
     ...[0.255, 0.625, 0.995].map((x) => ({ kind: 'spot', x, y: -0.08, z: 2.04, normal: [0, 0, -1], tone: 'cool', src: 'stairs2/stairs2 (6).jpg' })),
     ...[0.9, 2.1, 3.3].map((x) => ({ kind: 'Light5', x, y: 0.95, z: 6.02, normal: [0, 0, -1], tone: 'warm', src: 'stairs2/stairs2 (2).jpg' })),
-    { kind: 'Light3', x: 2.12, y: 1.96, z: 5.72, normal: [0, -1, 0], tone: 'cool', src: 'stairs2/stairs2 (2).jpg' },
+    { kind: 'Light3', x: 2.12, y: 1.98, z: 5.72, normal: [0, -1, 0], tone: 'cool', src: 'stairs2/stairs2 (2).jpg' },
     { kind: 'tube', x: 2.2, y: 0.04, z: 5.6, normal: [0, 1, 0], len: 1.13, tone: 'cool', src: 'stairs2/stairs2 (2).jpg' },
     // Bedroom 2
     ...[[-0.3, 3.15], [-3.34, 3.17], [-1.83, 1.48], [-1.83, 4.85]].map(([x, y]) => ({ kind: 'downlight', x, y, z: 3.05, tone: 'cool', src: 'Room2/room2 ceiling/room2 ceiling (5).jpg' })),
@@ -208,18 +198,34 @@ export default {
     { kind: 'Light4', x: -3.49, y: 3.19, z: 2.65, normal: [1, 0, 0], tone: 'cool', src: 'Room2/room2 (4).jpg' },
     { kind: 'tube', x: -1.84, y: 1.34, z: 2.47, normal: [0, 1, 0], len: 1.1, tone: 'cool', src: 'Room2/room2 (3).jpg' },
     { kind: 'downlight', x: -3.05, y: 0.42, z: 2.12, tone: 'cool', src: 'Room2/room2 (6).jpg' }, { kind: 'Light2', x: -3.05, y: 0.02, z: 2.04, normal: [0, 1, 0], tone: 'warm', src: 'Room2/room2 (6).jpg' },
-    { kind: 'tube', x: -1.3, y: 1.14, z: 2.62, normal: [0, -1, 0], len: 0.6, tone: 'cool', src: 'Room2/room2 bathroom/room2 bathroom (3).jpg' }, { kind: 'bar', x: -2.17, y: 0.03, z: 1.98, normal: [0, 1, 0], len: 0.3, tone: 'cool', src: 'Room2/room2 bathroom/room2 bathroom (2).jpg' },
+    { kind: 'tube', x: -1.3, y: 1.14, z: 2.62, normal: [0, -1, 0], len: 0.6, tone: 'cool', src: 'Room2/room2 bathroom/room2 bathroom (3).jpg' }, { kind: 'bar', x: -2.2, y: 0.03, z: 1.905, normal: [0, 1, 0], len: 0.34, tone: 'cool', src: 'Room2/room2 bathroom/room2 bathroom (2).jpg' },
     ...[1.73, 3.24].map((y) => ({ kind: 'downlight', x: -4.25, y, z: 2.25, tone: 'warm', src: 'Room2/room2 balcony/room2 balcony (1).jpg' })),
     // Bedroom 3
     ...[[4.55, 0.14], [7.52, 0.51], [7.47, 3.24], [4.58, 3.53]].map(([x, y]) => ({ kind: 'downlight', x, y, z: 3.05, tone: 'cool', src: 'Room3/room3 (6).jpg' })),
     ...[1.53, 1.86, 2.18].map((y) => ({ kind: 'spot', x: 7.37, y, z: 3.05, tone: 'warm', src: 'Room3/room3 (6).jpg' })),
-    { kind: 'Light2', x: 7.98, y: 2.13, z: 2.16, normal: [-1, 0, 0], tone: 'warm', src: 'Room3/room3 (6).jpg' },
+    { kind: 'Light2', x: 7.98, y: 2.15, z: 2.12, normal: [-1, 0, 0], tone: 'warm', src: 'Room3/room3 (6).jpg' },
     { kind: 'Light4', x: 6.2, y: 3.69, z: 2.55, normal: [0, -1, 0], tone: 'cool', src: 'Room3/room3 (7).jpg' },
     { kind: 'tube', x: 4.44, y: 1.88, z: 2.71, normal: [1, 0, 0], len: 1.12, tone: 'cool', src: 'Room3/room3 (4).jpg' },
     { kind: 'downlight', x: 7.45, y: 4.58, z: 2.12, tone: 'cool', src: 'Room3/room3 (13).jpg' }, { kind: 'Light2', x: 7.45, y: 4.98, z: 2.04, normal: [0, -1, 0], tone: 'warm', src: 'Room3/room3 (13).jpg' },
-    { kind: 'tube', x: 5.6, y: 3.86, z: 2.62, normal: [0, 1, 0], len: 0.6, tone: 'cool', src: 'Room3/room3 bathroom/room3 bathroom (5).jpg' }, { kind: 'bar', x: 6.44, y: 4.97, z: 1.98, normal: [0, -1, 0], len: 0.3, tone: 'cool', src: 'Room3/room3 bathroom/room3 bathroom (4).jpg' },
+    { kind: 'tube', x: 5.6, y: 3.86, z: 2.62, normal: [0, 1, 0], len: 0.6, tone: 'cool', src: 'Room3/room3 bathroom/room3 bathroom (5).jpg' }, { kind: 'bar', x: 6.48, y: 4.97, z: 1.905, normal: [0, -1, 0], len: 0.34, tone: 'cool', src: 'Room3/room3 bathroom/room3 bathroom (4).jpg' },
     ...[[8.74, 1.2], [8.74, 2.71], [8.74, 5.36]].map(([x, y]) => ({ kind: 'downlight', x, y, z: 2.45, tone: 'cool', src: 'Room3/room3 balcony/room3 balcony (3).jpg' })),
     { kind: 'spot', x: 8.24, y: 2.14, z: 1.67, normal: [0, 0, 1], tone: 'warm', src: 'Room3/room3 balcony/room3 balcony (3).jpg' }, { kind: 'spot', x: 8.24, y: 2.14, z: 1.53, normal: [0, 0, -1], tone: 'warm', src: 'Room3/room3 balcony/room3 balcony (3).jpg' },
+  ],
+  items: [
+    // Bathrooms 2 and 3 hold the same fittings, turned half a circle. Positions from room2 bathroom (1), (2), (4) and room3 bathroom (1), (2), (3).
+    ...[{ at: (x, y) => [x, y], f: 1 }, { at: (x, y) => [4.25 - x, 5 - y], f: -1, door: 0.03 }].flatMap(({ at, f, door = 0 }) => {
+      const put = (id, x, y, z, face, more = {}) => { const p = at(x, y); return { id, x: p[0], y: p[1], z, face: [face[0] * f, face[1] * f], ...more }; };
+      const block = (x0, y0, x1, y1) => { const a = at(x0, y0), b = at(x1, y1); return { solid: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])] }; }, W = [0, 1], E = [-1, 0], sink = -2.2 - door;
+      return [
+        put('bathroomToilet', -0.66, 1.18, 0, [0, -1], block(-0.84, 0.5, -0.48, 1.18)), put('bathroomTowelRack', -0.153, 0.4, 1.65, E), put('bathroomSpray', -0.15, 0.64, 0.83, E),
+        put('bathroomBasin', sink, 0, 0.88, W, block(sink - 0.225, 0, sink + 0.225, 0.34)), put('bathroomMirror', sink, 0, 1.5675, W), put('bathroomWallMixer', -1.345, 0, 0.92, W),
+        put('bathroomShower', -1.345, 0, 2.32, W, { options: { head: 0.2, arm: 0.5 } }), put('bathroomSoapDish', -0.89, 0, 1.24, W), put('bathroomOutlet', -1.86, 0, 1.97, W), put('bathroomOutlet', -1.68, 0, 1.97, W),
+      ];
+    }),
+  ],
+  plates: [
+    // Beside the bathroom doors, and high up for a water heater: room2 bathroom (2), (3) and room3 bathroom (2), (5)
+    { x: -2.48, y: 0.23, z: 1.37, layout: 'SP' }, { x: -1.9, y: 0, z: 2.42, layout: 'P' }, { x: 6.77, y: 4.77, z: 1.37, layout: 'SP' }, { x: 6.15, y: 5, z: 2.42, layout: 'P' },
   ],
   voids: [[[0, 4.1], [3.35, 4.1], [3.35, 3.0], [4.25, 3.0], [4.25, 5], [0, 5]]],
   notes: [

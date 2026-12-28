@@ -13,9 +13,9 @@ export const meta = {
   tone: 'cool',
   label: null,
   realSizeMetres: null,
-  estimatedSizeMetres: 0.2,
-  metresPerBuildUnit: 0.2 / 310,
-  estimateBasis: 'Height compared with the bar light (estimated 0.33 m) on the same wall in Room1/room1 (5).jpg',
+  estimatedSizeMetres: 0.22,
+  metresPerBuildUnit: 0.22 / 310,
+  estimateBasis: 'Height compared with the 1.40 m tall windows and the bar light (estimated 0.33 m) on the same wall in Room1/room1 (5).jpg',
   sourcePhotos: ['Light3/light3.jpg'],
   placement: [
     { status: 'inferred', room: 'Room1', surface: 'wall', count: 1, position: 'Dark green wall between the two teak windows, above the bar light', photo: 'Room1/room1 (5).jpg' },
@@ -65,7 +65,7 @@ function loopGeometry() {
 
 function engraving() {
   return canvasTexture('light3-engraving', 256, 256, (c, w, h) => {
-    c.fillStyle = 'rgba(225,240,235,0.16)';
+    c.fillStyle = 'rgba(232,246,240,0.5)';
     c.fillRect(0, 0, w, h);
     c.strokeStyle = 'rgba(255,255,255,0.95)';
     c.lineWidth = 3;
@@ -91,10 +91,10 @@ export function create(options = {}) {
   const map = engraving();
   const acrylic = litPair('light3-acrylic',
     { map, transparent: true, side: THREE.DoubleSide, roughness: 0.15, opacity: 0.8, depthWrite: false },
-    { emissive: 0xf4fff6, emissiveMap: map, emissiveIntensity: 1.5, opacity: 1 });
+    { emissive: 0xf4fff6, emissiveMap: map, emissiveIntensity: 1.05, opacity: 1 });
   const led = litPair('light3-led',
     { color: 0xe8e8dc, roughness: 0.5 },
-    { emissive: 0xffffff, emissiveIntensity: 2.5 });
+    { emissive: 0xffffff, emissiveIntensity: 2 });
 
   const z = 60 + DEPTH / 2;
   kit.add(gold, cyl(76, 76, 34, 32), { p: [0, 0, 17], r: [Math.PI / 2, 0, 0] });

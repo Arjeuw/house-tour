@@ -146,11 +146,17 @@ export class HouseLight {
     const xs = r.poly.map((q) => q[0]), ys = r.poly.map((q) => q[1]), z = floor.data.z + (r.z || 0), high = r.ceiling || (r.outdoor ? 6 : floor.data.ceiling || 3);
     let cx = 0, cy = 0; const n = 7, inside = (x, y) => { let c = false; const p = r.poly; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if (b > y !== e > y && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; }, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = x0 + ((i + 0.5) / n) * (x1 - x0), y = y0 + ((j + 0.5) / n) * (y1 - y0); if (inside(x, y)) { cx += x; cy += y; k++; } } cx /= k || 1; cy /= k || 1;
-    const e = { min: new THREE.Vector3(x0, z, y0), max: new THREE.Vector3(x1, z + high, y1), pos: new THREE.Vector3(cx, z + Math.min(1.35, high * 0.5), cy), lamp: new THREE.Vector3(cx, z + Math.min(high - 0.35, 2.02), cy), power: r.outdoor ? 0 : 1.9 + Math.min(2.6, (x1 - x0) * (y1 - y0) * 0.15), shine: r.outdoor ? 1.15 : (x1 - x0) * (y1 - y0) < 5 ? 0.72 : 0.5 };
+    const e = { min: new THREE.Vector3(x0, z, y0), max: new THREE.Vector3(x1, z + high, y1), pos: new THREE.Vector3(cx, z + Math.min(1.35, high * 0.5), cy), lamp: r.lamp ? new THREE.Vector3(r.lamp[0], z + r.lamp[2], r.lamp[1]) : new THREE.Vector3(cx, z + Math.min(high - 0.35, 2.02), cy), power: r.outdoor ? 0 : 1.9 + Math.min(2.6, (x1 - x0) * (y1 - y0) * 0.15), shine: r.outdoor ? 1.15 : (x1 - x0) * (y1 - y0) < 5 ? 0.72 : 0.5 };
     this.lamp.position.copy(e.lamp); this.lamp.intensity = e.power; this.renderer.shadowMap.needsUpdate = true;
     if (!this.cube) { this.cube = new THREE.WebGLCubeRenderTarget(this.phone ? 64 : 128, { type: THREE.HalfFloatType }); this.cubeCam = new THREE.CubeCamera(0.05, 60, this.cube); this.scene.add(this.cubeCam); this.filter = new THREE.PMREMGenerator(this.renderer); }
     probe.uProbeMax.value.copy(probe.uProbeMin.value); this.scene.environment = this.base; this.cubeCam.position.copy(e.pos); this.cubeCam.update(this.renderer, this.scene);
     e.env = this.filter.fromCubemap(this.cube.texture).texture; return e;
+  }
+  // Takes the reflections of a room ahead of time, then puts lamp and surroundings back
+  prepare(where) {
+    if (!where || this.level === 0) return; const [floor, r] = where, id = floor.id + '/' + r.id; if (this.rooms.has(id)) return;
+    const at = this.lamp.position.clone(), k = this.lamp.intensity, env = this.scene.environment, keep = [probe.uProbePos, probe.uProbeMin, probe.uProbeMax].map((u) => [u, u.value.clone()]);
+    this.rooms.set(id, this.capture(floor, r)); this.lamp.position.copy(at); this.lamp.intensity = k; this.scene.environment = env; keep.forEach(([u, v]) => u.value.copy(v)); this.renderer.shadowMap.needsUpdate = true;
   }
   enter(floor, r) {
     if (!floor || !r || this.level === 0) return; const id = floor.id + '/' + r.id; if (id === this.room) return; this.room = id;
