@@ -98,6 +98,26 @@ const SINK = {
   ],
   joints: [0.915, 2.86],
 };
+// Work area, low end wall of the counter, metres from the outer wall and from the counter up: work area (2)
+const WORK_END = { thin: [[0.5, 0.396, 0.37, 0.446, 0.283, 0.496, 0.217, 0.521, 0.162, 0.54, 0.107, 0.559, 0.079], [0.3, 0.102, 0.142, 0.098, 0.099, 0.106, 0.054], [0.4, 0.397, 0.435, 0.429, 0.446, 0.454, 0.414]], band: [[0.9, 0.001, 0.219, 0.018, 0.027, 0.154, 0.033, 0.063, 0.088, 0.038, 0.112, 0.038, 0.035, 0.162, -.001, 0.023], [0.7, 0.41, 0.47, 0.018, 0.448, 0.414, 0.03, 0.485, 0.365, 0.025, 0.523, 0.332, 0.018, 0.563, 0.294, 0.013]], joints: [0.391] };
+// Work area, traced from work area (6). One strip holds both walls: the long splash (1000 px to the metre) and the end piece beside the
+// door (2000 px to the metre). It repeats after 2.57 m, so the first 0.12 m of the splash lies at the far end of the strip, next to the corner.
+const workY = (y) => (470 - y) / 1000, workX = [(x) => x / 1000 - 0.12, (x) => x / 1000 + 2.45], endX = (x) => 1.92 + x / 2000, endY = (y) => (940 - y) / 2000;
+const WORK_SINK = {
+  thin: [
+    ...workX.flatMap((X) => [[0.6, 0, 215, 60, 190, 130, 165, 230, 125, 330, 70, 430, 45, 560, 22, 690, 8], [0.5, 0, 275, 70, 250, 150, 215, 220, 185, 300, 150, 400, 110, 500, 60, 600, 35], [0.7, 0, 385, 60, 345, 110, 325, 160, 305, 215, 305], [0.45, 95, 325, 140, 270, 220, 245, 300, 215]].map(on(X, workY))),
+    ...[[0.7, 600, 35, 580, 75, 555, 130, 530, 185, 495, 225, 482, 300, 490, 400, 460, 440, 440, 468], [0.65, 1460, 100, 1530, 72, 1570, 65, 1620, 42, 1665, 30, 1710, 3], [0.85, 1325, 225, 1470, 210, 1600, 188, 1710, 185, 1800, 188, 1880, 165, 1945, 145, 2000, 130, 2040, 113],
+      [0.7, 1710, 185, 1660, 230, 1610, 270, 1555, 300, 1545, 340, 1560, 385, 1575, 420, 1560, 460], [0.6, 1450, 220, 1400, 260, 1340, 290, 1250, 325, 1170, 340, 1110, 375, 1040, 392, 985, 415, 950, 408, 920, 380], [0.6, 922, 362, 950, 408, 948, 440], [0.35, 945, 285, 985, 280, 1020, 288], [0.5, 2040, 355, 2000, 360, 1930, 390, 1870, 430, 1830, 468]].map(on(workX[0], workY)),
+    ...[[0.85, 0, 20, 60, 60, 105, 85, 150, 150, 180, 205, 250, 240, 290, 270, 370, 275, 430, 245, 490, 225, 600, 210, 680, 190, 690, 150, 780, 130, 860, 125, 960, 100, 1040, 70, 1115, 12], [0.65, 290, 270, 285, 320, 255, 380, 235, 420], [0.45, 370, 225, 440, 222, 490, 228], [0.35, 0, 522, 70, 510],
+      [0.6, 50, 830, 160, 780, 280, 700, 380, 635, 440, 625, 520, 590, 590, 540, 615, 478, 700, 500, 720, 470, 830, 410, 900, 400], [0.7, 110, 860, 230, 810, 310, 760, 370, 725, 435, 740, 445, 660, 490, 670, 550, 610, 620, 600, 720, 550, 800, 480, 900, 440, 1000, 410, 1115, 370], [0.6, 1115, 232, 990, 285, 1045, 325]].map(on(endX, endY)),
+  ],
+  band: [
+    ...workX.flatMap((X) => [[0.55, 0, 240, 60, 70, 215, 55, 140, 185, 50, 220, 150, 40, 300, 120, 30, 400, 80, 30, 500, 45, 30, 600, 25, 20], [0.3, 40, 250, 30, 90, 285, 26, 130, 310, 24, 180, 306, 10]].map(on(X, workY, 1000, 3))),
+    ...[[0.9, 1475, 3, 14, 1420, 45, 20, 1350, 85, 36, 1280, 125, 48, 1210, 170, 46, 1140, 205, 50, 1080, 245, 72, 1030, 290, 40, 970, 325, 40, 900, 360, 30, 840, 390, 28, 780, 425, 34, 715, 465, 40], [0.7, 1060, 235, 40, 1140, 255, 30, 1200, 258, 16, 1260, 235, 36, 1330, 225, 20, 1470, 210, 8], [0.7, 2035, 262, 60, 1990, 290, 70, 1930, 315, 60, 1890, 345, 30, 1840, 410, 16]].map(on(workX[0], workY, 1000, 3)),
+    ...[[0.9, 60, 900, 60, 130, 830, 80, 230, 765, 90, 330, 705, 90, 420, 680, 100, 500, 630, 60, 600, 560, 70, 670, 520, 90, 760, 480, 50, 850, 430, 50, 950, 400, 60, 1040, 350, 90, 1115, 310, 130]].map(on(endX, endY, 2000, 3)),
+  ],
+  joints: [0.972, 1.285],
+};
 function veined(s, wide, { thin, band, joints }, flip = false) {
   const { W, H } = s, k = W / wide, X = (x) => (flip ? wide - x : x) * k, Y = (y) => y * k;
   // Splits a line again and again and moves the new points, so it breaks like a real vein but keeps its course
@@ -142,6 +162,8 @@ const recipes = {
   marbleHob(s) { veined(s, 2.4, HOB); },
   marbleWall(s) { veined(s, 2.4, HOB, true); },
   marbleSink(s) { veined(s, 3.5, SINK); },
+  marbleWorkEnd(s) { veined(s, 0.63125, WORK_END); },
+  marbleWorkSink(s) { veined(s, 2.57, WORK_SINK, true); },
   bathMarble(s) {                                                  // bathroom1 (2): pale grey with black cracks
     const n = s.noise(6, 3, 5), f = s.noise(40, 20, 3), k = s.cracks(15, { angle: 0.95, len: 34, reach: 0.014, width: 1.4, wander: 0.75, branch: 0.05 }), kb = s.cracks(8, { angle: 1, width: 7, blur: 5 }), A = hex('#bdbdb8'), B = hex('#dcdcd7'), K = hex('#2c2d30'), G = hex('#8f908e');
     s.each((p) => { s.mix(A, B, n[p]); s.over(G, step(0.5, 1, f[p]) * 0.16 + kb[p] * 0.28); s.over(K, k[p] * 0.85); s.put(p, s.c); s.h[p] = 0; s.ro[p] = 0.09 + n[p] * 0.05; });
@@ -183,8 +205,8 @@ const recipes = {
     s.each((p) => { s.mix(A, B, n[p]); const c = [...s.c], e = step(0.35, 0.65, k[p]); s.mix(G, Y, f[p]); const q = [...s.c]; s.mix(c, q, e); s.put(p, s.c); s.h[p] = e * 0.1; s.ro[p] = 0.07 + e * 0.2; });
   },
   stone(s) {                                                       // work area (6): sand coloured counter
-    const n = s.noise(5, 5, 5), f = s.noise(60, 60, 2), k = s.cracks(18, { width: 1.1, wander: 1 }), A = hex('#bba585'), B = hex('#d6c4a4'), K = hex('#957753');
-    s.each((p) => { s.mix(A, B, n[p]); s.over(K, k[p] * 0.55); s.put(p, s.c, 0.97 + f[p] * 0.06); s.h[p] = f[p] * 0.06; s.ro[p] = 0.24 + n[p] * 0.12; });
+    const n = s.noise(5, 5, 5), f = s.noise(60, 60, 2), q = s.noise(6, 6, 3), k = s.cracks(230, { angle: 2.5, len: 7, width: 0.8, wander: 1, branch: 0, reach: 0.008 }), l = s.cracks(5, { angle: 2.2, len: 30, width: 1, wander: 0.8 }), w = s.cracks(9, { angle: 1.4, len: 5, width: 5, blur: 2 }), A = hex('#ab9b84'), B = hex('#c6b7a0'), K = hex('#80603f'), P = hex('#e2d8c3');
+    s.each((p) => { s.mix(A, B, n[p]); s.over(P, w[p] * 0.35); s.over(K, clamp(k[p] * step(0.2, 0.7, q[p]) * 0.65 + l[p] * 0.3)); s.put(p, s.c, 0.97 + f[p] * 0.06); s.h[p] = f[p] * 0.06; s.ro[p] = 0.24 + n[p] * 0.12; });
   },
   granite(s) {                                                     // stair tile (2), stairs1 (3): near-black, pale flakes, leathered
     const n = s.noise(9, 7, 3), f = s.noise(120, 90, 2), { W, H } = s;
@@ -227,6 +249,18 @@ const recipes = {
     s.each((p, u, v, x) => {
       const i = (u * 4) | 0, lu = u * 4 - i - 0.5, g = step(0.45, 1, cathedral(lu, v + i * 0.37, w[p] * 1.5, 7, 9 + i * 2)), j = Math.abs(lu) > 0.488 || v < 0.004;
       s.mix(A, B, n[p]); s.over(L, g * (0.3 + f[p] * 0.4)); s.put(p, j ? J : s.c, 0.92 + ((i * 7) % 4) * 0.05); s.h[p] = j ? -0.8 : g * 0.5 + f[p] * 0.25; s.ro[p] = j ? 0.9 : 0.5 + g * 0.15 + f[p] * 0.1;
+    });
+  },
+  workPlank(s) {                                                   // work area (1), (2), (5): grey-brown wood-look tiles of 0.6 x 1.2 m, each printed as three planks. Twelve planks, 1.2 x 2.4 m
+    const w = s.noise(12, 6, 3, 0.35), n = s.noise(14, 7, 4), d = s.noise(18, 5, 4), f = s.noise(190, 26, 2), A = hex('#574b40'), B = hex('#7c6d5e'), L = hex('#a59583'), D = hex('#453b32'), J = hex('#241e1a');
+    const planks = Array.from({ length: 12 }, (_, i) => { const c = (s.r() - 0.5) * (i % 3 === 1 ? 1.3 : 0.5); return { c, a: 21 / (0.5 + Math.abs(c)), r: (16 + s.r() * 12) * (s.r() < 0.5 ? -1 : 1), k: 0.92 + s.r() * 0.16, g: 0.75 + s.r() * 0.5 }; });
+    s.each((p, u, v) => {
+      // The joints fall on the right wall and just in front of the low wall at the counter
+      const U = ((u + 0.05 / 1.2) % 1) * 6, V = ((v + 0.7 / 2.4) % 1) * 2, i = U | 0, j = V | 0, lu = U - i - 0.5, lv = V - j, q = planks[j * 6 + i], c = lu - q.c;
+      const g = step(0.4, 0.95, ridge(q.a * c * c + q.r * lv + w[p] * 2.6)) * q.g, side = (0.5 - Math.abs(lu)) * 0.2, edge = i % 3 === (lu < 0 ? 0 : 2), end = Math.min(lv, 1 - lv) * 1.2 < 0.0018;
+      s.mix(A, B, n[p] * 0.6 + f[p] * 0.4); s.over(D, step(0.6, 0.95, d[p]) * 0.5); s.over(L, g * (0.08 + n[p] * 0.18 + f[p] * 0.14)); s.c[0] *= q.k; s.c[1] *= q.k; s.c[2] *= q.k;
+      const J0 = end || (edge && side < 0.0022) ? 1 : side < 0.0012 ? 0.62 : 0; if (J0) s.over(J, J0);
+      s.put(p, s.c); s.h[p] = J0 ? -0.9 * J0 : g * 0.3 + f[p] * 0.2; s.ro[p] = J0 ? 0.85 : 0.5 + f[p] * 0.12 + g * 0.06;
     });
   },
   cabinet(s) {                                                     // Kichen cabinet (1): walnut veneer, straight fine grain

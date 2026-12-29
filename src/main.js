@@ -145,7 +145,7 @@ $('start').onclick = () => { $('intro').hidden = true; document.body.classList.a
 
 // ---------- run ----------
 const timer = new THREE.Timer(), mirrors = new LiveMirrors(scene, renderer, touch); timer.connect(document);
-let slow = 0, frames = 0, acc = 0, mapAt = 0;
+let slow = 0, frames = 0, acc = 0, mapAt = 0, was = { x: 0, y: 0, z: 0 };
 // Keeps the picture smooth. It steps down on slow devices and tries one step up again after a calm while,
 // so a short busy moment does not leave the house in its simplest look. After a step up that was too heavy it waits longer each time.
 const top = { level: touch ? 1 : 3, ratio }; let fast = 0, triedAt = 0, settled = false, restUntil = 0, rest = 30000;
@@ -162,10 +162,14 @@ function frame() {
   timer.update(); const raw = timer.getDelta(), dt = Math.min(0.05, raw);
   player.update(dt);
   floors.forEach((f) => { if (f.group.visible) f.fans.forEach((g) => (g.rotation.y -= dt * 5)); });
-  // The main door stands closed and swings open when a visitor comes near
+  // The main door stands closed and swings open when a visitor comes near. So do the doors marked auto in the floor data.
+  // Those find their place at once after a jump by the map, so that no leaf sweeps through the visitor.
+  const jumped = Math.hypot(player.x - was.x, player.y - was.y, player.z - was.z) > 0.6; was = { x: player.x, y: player.y, z: player.z };
   floors.forEach((f) => (f.doors || []).forEach((d) => {
-    const far = Math.hypot(player.x - d.at[0], player.y - d.at[1]), want = Math.abs(player.z - d.z) < 1.5 && far < (d.want ? 2.0 : 1.6); d.want = want; d.k ??= want ? 1 : 0;
-    d.k = Math.min(1, Math.max(0, d.k + (want ? dt : -dt) * 1.5)); const e = d.k * d.k * (3 - 2 * d.k); d.leaves.forEach((q) => (q.group.rotation.y = q.open * e));
+    const px = player.x - d.at[0], py = player.y - d.at[1], far = Math.hypot(px, py), near = d.near ? d.near[px * d.into[0] + py * d.into[1] > 0 ? 0 : 1] : 1.6, want = Math.abs(player.z - d.z) < 1.5 && far < near + (d.want ? 0.4 : 0); d.want = want; d.k ??= want ? 1 : 0;
+    d.k = Math.min(1, Math.max(0, d.k + (want ? dt : -dt) * 1.5)); if (d.shadow && jumped) d.k = want ? 1 : 0; const e = d.k * d.k * (3 - 2 * d.k); d.leaves.forEach((q) => (q.group.rotation.y = q.open * e));
+    // Its shadow turns along: every frame on a fast device, in four steps on a slow one
+    if (d.shadow) { const s = light.level >= 2 ? d.k : Math.floor(d.k * 4); if (s !== d.drawn) { d.drawn = s; renderer.shadowMap.needsUpdate = true; } }
   }));
   light.update(dt); mirrors.update(floorOf(player.floor), player.room, light.level); light.render(dt); refresh();
   if ((mapAt += raw) > 0.08) { mapAt = 0; drawMap(); }

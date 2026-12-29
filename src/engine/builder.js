@@ -4,7 +4,7 @@ import { tubeLight } from './tube.js';
 import { ceilingFan } from './fan.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Batch, rgb } from './geometry.js';
-import { withRelief } from './materials.js';
+import { withRelief, textureSize } from './materials.js';
 import { plate } from './plates.js';
 import { lampGlow, lampStrength } from './wallGlow.js';
 import { edgeCove } from './coveGlow.js';
@@ -15,6 +15,7 @@ import { wallNiche, panelBox } from './niche.js';
 import { mainDoor } from './mainDoor.js';
 import { railing, newel } from './railing.js';
 import { threshold } from './threshold.js';
+import { stairs2 } from './stairs2.js';
 
 export const inPoly = (x, y, p) => {
   let c = false;
@@ -171,7 +172,9 @@ export function buildFloor(data, models = {}) {
         if (d && z0 <= base + 0.01 && z1 > base + d.h) {
           // Around a free corner the skirting runs on to meet the piece on the wall end. Its top edge closes the gap to the wall.
           const e0 = start - (turns(start, -1, side) ? SK : 0), e1 = end + (turns(end, 1, side) ? SK : 0), edge = o + side * SK;
-          put(d.mat, e0, e1, base, base + d.h, edge); B.flat(d.mat, [P(e0), P(e1), P(e1, edge), P(e0, edge)], base + d.h, true);
+          // lie: the grain runs along walls that go up and down the page, cut from the tile at this distance from a joint. top: colour of the ledge.
+          const [su, sv] = d.lie != null && Math.abs(f.dx) < 0.5 ? textureSize(d.mat) : [], uvAt = (s, z) => [(d.lie + z) / su, -P(s)[1] / sv], [ea, eb] = side > 0 ? [e0, e1] : [e1, e0];
+          put(d.mat, e0, e1, base, base + d.h, edge, su ? { uv: [uvAt(eb, 0), uvAt(ea, 0), uvAt(ea, d.h), uvAt(eb, d.h)] } : undefined); B.flat(d.top ? 'wall' : d.mat, [P(e0), P(e1), P(e1, edge), P(e0, edge)], base + d.h, true, d.top ? rgb(d.top) : undefined);
         }
       };
       for (let i = 0; i < n; i++) {
@@ -265,21 +268,29 @@ export function buildFloor(data, models = {}) {
   function doorIn(f, t, o, s0, s1, z0, z1) {
     const st = o.style || 'white';
     if (st === 'teakDouble' && o.open !== false) { const d = mainDoor(B, f, t, o, s0, s1, z0, z1); d.leaves.forEach((q) => detailedDoors.push(q.group)); doors.push(d); return; }
-    if (!['slat', 'bathGold', 'grilleMetal'].includes(st)) { panelDoor(B, f, t, o, s0, s1, z0, z1); return; }
-    const M = { slat: 'darkwood', bathGold: 'gold', grilleMetal: 'blackMetal' }[st];
-    const F = st === 'slat' ? 'doorFrame' : M, fw = 0.05;
-    for (const [a, b] of [[s0, s0 + fw], [s1 - fw, s1]]) B.beam(F, f.at(a), f.at(b), t + 0.02, z0, z1);
-    B.beam(F, f.at(s0), f.at(s1), t + 0.02, z1 - fw, z1);
-    const side = o.swing === 'left' ? 1 : -1, edge = (side * t) / 2;
+    if (!['slat', 'bathGold', 'grilleMetal'].includes(st)) { const d = panelDoor(B, f, t, o, s0, s1, z0, z1); if (d) { d.leaves.forEach((q) => detailedDoors.push(q.group)); doors.push(d); } return; }
+    const M = { slat: 'darkwood', bathGold: 'gold', grilleMetal: 'doorMetal' }[st];
+    // The grille doors open to the outside and hang in a slim frame there, so the painted sides of the opening show in the room
+    const grille = st === 'grilleMetal', F = st === 'slat' ? 'doorFrame' : M, fw = grille ? 0.035 : 0.05;
+    const side = o.swing === 'left' ? 1 : -1, edge = (side * t) / 2, set = grille ? side * (t / 2 - 0.025) : 0, deep = grille ? 0.045 : t + 0.02;
+    for (const [a, b] of [[s0, s0 + fw], [s1 - fw, s1]]) B.beam(F, f.at(a), f.at(b), deep, z0, z1, set);
+    B.beam(F, f.at(s0), f.at(s1), deep, z1 - fw, z1, set);
     const leaf = (sh, dir, W) => {
       const ang = o.open === false ? 0 : ((o.angle ?? 86) * Math.PI) / 180, c = Math.cos(ang), n = Math.sin(ang);
-      const P = (r, off = 0) => f.at(sh + dir * (r * c - off * n), edge + side * (r * n + off * c) - (o.open === false ? edge : 0));
+      const P = (r, off = 0) => f.at(sh + dir * (r * c - off * n), edge + side * (r * n + off * c) - (o.open === false ? edge - set : 0));
       const th = 0.04, bm = (m, a, b, k, za, zc, off = 0) => B.beam(m, P(a, off), P(b, off), k, za, zc);
       const lo = z0 + 0.012, hi = z1 - fw - 0.004;
       if (st === 'grilleMetal') {
-        const mid = lo + (hi - lo) * 0.52;
-        bm(M, 0, W, 0.03, lo, mid); bm(M, 0, W, 0.04, hi - 0.06, hi); bm(M, 0, 0.05, 0.04, mid, hi); bm(M, W - 0.05, W, 0.04, mid, hi);
-        for (let i = 1; i < 7; i++) bm(M, (W * i) / 7 - 0.012, (W * i) / 7 + 0.012, 0.02, mid, hi);
+        // work area (1): square tubes around two sheets, narrow and wide bars in turn above, sliding bolt with its hasp, two hinges. off is negative towards the room
+        const H = hi - lo, mid = lo + H * 0.58, low = lo + H * 0.296, e = 0.045, Q = (r, off, z) => [...P(r, -off), z];
+        bm(M, 0, e, 0.032, lo, hi); bm(M, W - e, W, 0.032, lo, hi); bm(M, e, W - e, 0.004, lo, mid - 0.01, 0.004);
+        for (const [a, b] of [[lo, lo + e], [low - 0.016, low + 0.016], [mid - 0.104, mid - 0.062], [mid - 0.038, mid], [hi - e, hi]]) bm(M, e, W - e, 0.027, a, b);
+        for (let i = 1; i < 8; i++) { const c = e + (W - 2 * e) * (i * 0.1333 - 0.033), k = i % 2 ? 0.008 : 0.017; bm(M, c - k, c + k, i % 2 ? 0.014 : 0.024, mid, hi - e); }
+        const z = mid + 0.006, X = (r, a, b, w) => bm('blackMetal', r - w, r + w, 0.02, z + a, z + b, -0.024);
+        B.rod('blackMetal', Q(W + 0.022, 0.024, z), Q(W - 0.27, 0.024, z), 0.006, { n: 8 }); X(W + 0.014, -0.012, 0.012, 0.009); X(W - 0.035, -0.012, 0.012, 0.009); X(W - 0.185, -0.012, 0.012, 0.009); X(W - 0.265, -0.008, 0.008, 0.006);
+        const hasp = [[0.135, 0.175, 0], [0.112, 0.158, -0.048], [0.092, 0.132, -0.08], [0.092, 0.132, -0.125], [0.104, 0.12, -0.14]];
+        for (let i = 0; i < 4; i++) { const [a, b, c] = hasp[i], [a1, b1, c1] = hasp[i + 1], q = [Q(W - a, 0.026, z + c), Q(W - b, 0.026, z + c), Q(W - b1, 0.026, z + c1), Q(W - a1, 0.026, z + c1)]; B.quad('blackMetal', ...q); B.quad('blackMetal', ...q.reverse()); }
+        for (const k of [0.115, 0.9]) B.rod(M, Q(0.002, 0.02, lo + H * k - 0.035), Q(0.002, 0.02, lo + H * k + 0.035), 0.008, { n: 8 });
         return;
       }
       if (st === 'slat') {
@@ -334,6 +345,11 @@ export function buildFloor(data, models = {}) {
     const { f, side, t } = hit;
     plate(B, [...f.at(hit.s, (side * t) / 2), Z + q.z], [f.nx * side, f.ny * side], q);
   }
+  // Stairs 2 draws itself. Its entries in the stairs list, marked `own`, only give the walking surfaces and the plan.
+  if (data.stairs2) {
+    stairs2(B, Z, data.stairs2.wall, colliders);
+    for (const s of data.stairs.filter((q) => q.own)) { const n = s.risers, ax = s.dir[1], z0 = Z + s.z0, at = ax === 'x' ? s.x : s.y; surfaces.push({ poly: s.poly || [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.d], [s.x, s.y + s.d]], floor: data.id, stair: true, ramp: n > 1 ? { ax, sg: s.dir[0] === '-' ? -1 : 1, o: at, run: ax === 'x' ? s.w : s.d, z0, h: s.rise * n, n } : null, z: z0 + s.rise * n }); }
+  }
   const mirrors = [];
   for (const p of data.panels || []) {
     const mat = { lattice: 'lattice', grille: 'latticeBlack', net: 'net', mirror: 'mirror' }[p.kind] || p.mat || 'white';
@@ -351,7 +367,7 @@ export function buildFloor(data, models = {}) {
   }
 
   // ---------- stairs ----------
-  for (const s of data.stairs || []) {
+  for (const s of (data.stairs || []).filter((q) => !q.own)) {
     const z0 = Z + (s.z0 || 0), n = s.risers, mat = s.mat || 'granite', riser = s.riserMat || (mat === 'granite' ? 'black' : mat), ax = s.dir?.[1] || 'x', sg = s.dir?.[0] === '-' ? -1 : 1;
     if (s.poly) {
       const top = z0 + s.rise, cw = area(s.poly) > 0;
@@ -361,8 +377,9 @@ export function buildFloor(data, models = {}) {
     }
     const run = ax === 'x' ? s.w : s.d, step = run / n;
     for (let i = 0; i < n; i++) {
-      const top = z0 + s.rise * (i + 1), at = sg > 0 ? i * step : run - (i + 1) * step, under = Math.max(z0 - 0.0, top - s.rise - (s.under ?? (n > 1 ? 0.13 : 0.12)));   // s.under: slab thickness below each step
-      // s.wider: steps up to `to` reach further out on the lower side, past the wall that begins there
+      const top = z0 + s.rise * (i + 1), at = sg > 0 ? i * step : run - (i + 1) * step, under = Math.max(z0 - 0.0, top - s.rise - ((s.wider && s.x + at < s.wider.to ? s.wider.under : null) ?? s.under ?? (n > 1 ? 0.13 : 0.12)));   // s.under: slab thickness below each step
+      // s.wider: steps up to `to` reach further out on the lower side, past the wall that begins there.
+      // wider.lip: how far their treads stand out over the side. wider.cap: thickness of the border piece on the end of that wall.
       const more = s.wider && s.x + at < s.wider.to ? s.wider.by : 0, whole = more && s.x + at + step <= s.wider.to + 0.01;
       const [x, y, w, d] = ax === 'x' ? [s.x + at, s.y - (whole ? more : 0), step, s.d + (whole ? more : 0)] : [s.x, s.y + at, s.w, step];
       // Riser in the stair finish, dark side band, white plaster underneath
@@ -377,13 +394,18 @@ export function buildFloor(data, models = {}) {
         let lo = sg > 0 ? c0 - lead : c0 - more, up = sg > 0 ? c1 + more : c1 + lead;
         if (lim != null) { if (sg > 0) lo = Math.max(lo, lim); else up = Math.min(up, lim); }
         if (up - lo < 0.01) continue;
-        const hi = s.rise + (s.skirtTrim === sd && last ? 0 : 0.1), bm = s.skirtMat || 'black';
+        const hi = s.skirtTrim === sd && last ? 0.1 : s.rise + 0.1, bm = s.skirtMat || 'black';
         if (ax === 'x') B.box(bm, lo, sd === 'a' ? s.y : s.y + s.d - q, top - s.rise, up - lo, q, hi, { skip: 'b' }); else B.box(bm, sd === 'a' ? x : x + w - q, lo, top - s.rise, q, up - lo, hi, { skip: 'b' });
       }
       const nose = 0.02, X = ax === 'x' ? x - (sg > 0 ? nose : 0) : x, Y = ax === 'y' ? y - (sg > 0 ? nose : 0) : y;
+      const lip = more ? s.wider.lip || 0 : 0;
       // The step where the wall begins is cut around its corner
-      if (more && !whole) { const cut = s.wider.to - x; B.box(riser, x, y - more, under, cut, more, h, { skip: only(front) }); B.box(s.sideMat || 'black', x, y - more, under, cut, more, h, { skip: only('u') }); B.box(mat, X, Y - more, top - 0.022, cut + nose, more, 0.022, { skip: 'd' }); }
-      B.box(mat, X, Y, top - 0.022, w + (ax === 'x' ? nose : 0), d + (ax === 'y' ? nose : 0), 0.022);
+      if (more && !whole) { const cut = s.wider.to - x; B.box(riser, x, y - more, under, cut, more, h, { skip: only(front) }); B.box(s.sideMat || 'black', x, y - more, under, cut, more, h, { skip: only('u') }); B.box(mat, X, Y - more - lip, top - 0.022, cut + nose, more + lip, 0.022, { skip: 'd' });
+        if (s.wider.cap) B.box('black', s.wider.to - s.wider.cap, y - more, top, s.wider.cap, more + 0.014, 0.1, { skip: 'br' }); }
+      // head: outline of the stone of the last step, where it runs on into the floor above. arris: the pale polished line along each step edge
+      const out = whole ? lip : 0, up = s.head && i === n - 1 ? 0.004 : 0, [tx, ty, tw, td] = up ? s.head : [X, Y - out, w + (ax === 'x' ? nose : 0), d + (ax === 'y' ? nose : 0) + out];
+      B.box(mat, tx, ty, top - 0.022, tw, td, 0.022 + up);
+      if (s.arris) { const e = 0.001, z = top + up - e, k = ax === 'x' ? (sg > 0 ? tx + e : tx + tw - e) : sg > 0 ? ty + e : ty + td - e, a = s.y - (more ? more + lip : 0); B.bar('stoneEdge', ax === 'x' ? [k, a, z] : [s.x, k, z], ax === 'x' ? [k, s.y + s.d, z] : [s.x + s.w, k, z], 0.0045); }
     }
     surfaces.push({ poly: [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.d], [s.x, s.y + s.d]], floor: data.id, stair: !s.room, room: rooms.find((r) => r.id === s.room),
       // A single step is a level platform. Only real flights are walked as a slope.
@@ -398,7 +420,7 @@ export function buildFloor(data, models = {}) {
       railing(B, a, b, Z, { H, foot: r.foot, panels: r.panels, layout: r.layout, bar: r.barMat });
       colliders.push({ a: a.slice(0, 2), b: b.slice(0, 2), t: 0.05, z0: Math.min(za, zb), z1: Math.max(za, zb) + H });
     }
-    if (r.posts !== false) for (const p of r.posts || [r.pts[0], r.pts[r.pts.length - 1]]) newel(B, p[0], p[1], Z + (p[2] || 0), r.postTop || H + 0.06, r.barMat);
+    if (r.posts !== false) for (const p of r.posts || [r.pts[0], r.pts[r.pts.length - 1]]) newel(B, p[0], p[1], Z + (p[2] || 0), r.postTop || H + 0.06, r.barMat, p[3]);
   }
 
   // ---------- lights ----------

@@ -68,14 +68,14 @@ export default {
     // Cut corner and RIGHT outer wall
     wall([7.304, -0.1], [8.1, 0.771], 0.2, OUT, RUST, [], EDGE),
     wall([8.1, 0.771], [8.1, 3.76], 0.2, OUT3, RUST, [win(0.87, 1.41, 'wood1', 0.68), win(2.89, 3.43, 'wood1', 0.68)], EDGE),
-    wall([8.1, 3.76], [8.1, 5.2], 0.2, OUT3, VEST3, [door(3.91, 4.67, 'teak', 'b', 'right')], EDGE),
+    wall([8.1, 3.76], [8.1, 5.2], 0.2, OUT3, VEST3, [{ ...door(3.91, 4.67, 'teak', 'b', 'right'), auto: true }], EDGE),
     // DOWN outer wall
     wall([-3.7, 5.1], [-0.075, 5.1], 0.2, PALE, OUT, [win(-2.58, -1.1, 'white3')], EDGE),
     wall([-0.075, 5.1], [4.325, 5.1], 0.2, BROWN, OUT, [[0.155, 0.3], [0.53, 0.67], [0.89, 1.03], [3.31, 3.44], [3.66, 3.79], [4.0, 4.14]].map(([a, b]) => slit(a, b, 0.4, 2.08)), EDGE),
     wall([4.325, 5.1], [6.83, 5.1], 0.2, BATH3, OUT, [win(4.47, 5.07, 'bath', 1.62)], EDGE),
     wall([6.83, 5.1], [8.2, 5.1], 0.2, VEST3, OUT, [], EDGE),
     // LEFT outer wall
-    wall([-3.6, -0.2], [-3.6, 1.24], 0.2, PALE, OUT, [{ ...door(0.34, 1.1, 'white', 'a', 'left'), threshold: 'granite' }], EDGE),
+    wall([-3.6, -0.2], [-3.6, 1.24], 0.2, PALE, OUT, [{ ...door(0.34, 1.1, 'white', 'a', 'left'), threshold: 'granite', auto: true }], EDGE),
     wall([-3.6, 1.24], [-3.6, 5.2], 0.2, PALE, OUT, [win(1.61, 2.62, 'white2')], EDGE),
     // Bedroom 2: hall wall, bathroom wall, dressing partition
     wall([-0.075, 0], [-0.075, 1.24], 0.15, HALL, BATH2),
@@ -110,26 +110,25 @@ export default {
     { pts: [[-0.44, 1.64], [-3.17, 1.64], [-3.17, 4.68], [-0.44, 4.68], [-0.44, 3.8], [-2.23, 3.8], [-2.23, 2.55], [-0.44, 2.55]], closed: true, z: 3.05, tone: 'warm', width: 0.22 },
     { pts: [[7.69, 0.92], [7.12, 0.31], [4.73, 0.31], [4.73, 3.43], [7.05, 3.43], [7.67, 2.85], [7.67, 2.5], [5.9, 2.5], [5.9, 1.21], [7.69, 1.21]], closed: true, z: 3.05, tone: 'warm', width: 0.22 },
   ],
+  // Stairs 2 is drawn by engine/stairs2.js. The steps marked `own` are its walking surfaces.
+  stairs2: { wall: HALL },
   stairs: [
     // Stairs 2: two straight steps, two triangular steps in the corner, eight steps along the UP wall
-    { x: 0, y: 0.87, w: 0.87, d: 0.43, dir: '-y', z0: 0, risers: 2, rise: R, mat: 'greyTile', skirt: 'a', skirtMat: 'greyTile' },
-    { x: 0, y: 0, w: 0.87, d: 0.87, dir: '-y', z0: 2 * R, risers: 1, rise: R, mat: 'greyTile', poly: [[0, 0], [0.87, 0.87], [0, 0.87]] },
-    { x: 0, y: 0, w: 0.87, d: 0.87, dir: '+x', z0: 3 * R, risers: 1, rise: R, mat: 'greyTile', poly: [[0, 0], [0.87, 0], [0.87, 0.87]] },
-    { x: 0.87, y: 0, w: 1.92, d: 0.87, dir: '+x', z0: 4 * R, risers: 8, rise: R, mat: 'greyTile', skirt: 'a', skirtMat: 'greyTile' },
+    { x: 0, y: 0.87, w: 0.87, d: 0.43, dir: '-y', z0: 0, risers: 2, rise: R, own: true },
+    { x: 0, y: 0, w: 0.87, d: 0.87, dir: '-y', z0: 2 * R, risers: 1, rise: R, own: true, poly: [[0, 0], [0.87, 0.87], [0, 0.87]] },
+    { x: 0, y: 0, w: 0.87, d: 0.87, dir: '+x', z0: 3 * R, risers: 1, rise: R, own: true, poly: [[0, 0], [0.87, 0], [0.87, 0.87]] },
+    { x: 0.87, y: 0, w: 1.92, d: 0.87, dir: '+x', z0: 4 * R, risers: 8, rise: R, own: true },
     // Corner landing, one step, second corner platform, then back to the LEFT and up to the top landing
-    { x: 2.79, y: 0, w: 1.46, d: 0.87, dir: '+x', z0: 12 * R, risers: 1, rise: R, mat: 'greyTile', skirt: 'a', skirtMat: 'greyTile' },
-    { x: 3.25, y: 0.87, w: 1.0, d: 0.25, dir: '+y', z0: 13 * R, risers: 1, rise: R, mat: 'greyTile', skirt: 'b', skirtMat: 'greyTile' },
-    { x: 3.25, y: 1.12, w: 1.0, d: 0.86, dir: '+y', z0: 14 * R, risers: 1, rise: R, mat: 'greyTile', skirt: 'b', skirtMat: 'greyTile' },
-    { x: 2.53, y: 1.1, w: 0.72, d: 0.88, dir: '-x', z0: 15 * R, risers: 3, rise: R, mat: 'greyTile', skirt: 'b', skirtMat: 'greyTile' },
-    { x: 0, y: 1.1, w: 2.53, d: 0.88, dir: '-x', z0: 18 * R, risers: 1, rise: R, mat: 'greyTile' },
+    { x: 2.79, y: 0, w: 1.46, d: 0.87, dir: '+x', z0: 12 * R, risers: 1, rise: R, own: true },
+    { x: 3.25, y: 0.87, w: 1.0, d: 0.25, dir: '+y', z0: 13 * R, risers: 1, rise: R, own: true },
+    { x: 3.25, y: 1.12, w: 1.0, d: 0.86, dir: '+y', z0: 14 * R, risers: 1, rise: R, own: true },
+    { x: 2.53, y: 1.1, w: 0.72, d: 0.88, dir: '-x', z0: 15 * R, risers: 3, rise: R, own: true },
+    { x: 0, y: 1.1, w: 2.53, d: 0.88, dir: '-x', z0: 18 * R, risers: 1, rise: R, own: true },
   ],
   railings: [
     // Around the opening over stairs 1; open at the head of the short flight
-    { pts: [[0, 4.06, 0], [3.31, 4.06, 0], [3.31, 3.0, 0]], h: 0.95, panels: true, posts: [[3.31, 4.06, 0], [3.31, 3.0, 0]] },
-    // Stairs 2, lower and upper runs
-    { pts: [[0.85, 1.28, R], [0.85, 0.87, 3 * R], [2.79, 0.85, 13 * R], [3.23, 0.85, 13 * R]], h: 0.95, panels: true, posts: [[0.85, 1.28, 0], [0.85, 0.87, 2 * R], [3.23, 0.85, 13 * R]] },
-    { pts: [[3.23, 0.85, 13 * R], [3.23, 1.12, 15 * R]], h: 0.95, panels: false },
-    { pts: [[3.23, 1.12, 15 * R], [2.53, 1.12, 19 * R], [0, 1.12, 19 * R]], h: 0.95, panels: true, posts: [[3.23, 1.12, 15 * R]] },
+    // The posts stand on the granite, the one at the head on the stone of the top step, a little behind its front edge: stairs1 (3)
+    { pts: [[0, 4.03, 0], [3.285, 4.03, 0], [3.285, 3.125, 0]], h: 0.95, panels: true, posts: [[3.285, 4.03, 0.003], [3.285, 3.125, 0.003]], postTop: 1.032 },
     // Balconies
     { pts: [[-3.7, -0.16, 0], [-4.44, -0.16, 0], [-4.44, 3.39, 0], [-3.7, 3.39, 0]], h: 0.97, panels: false },
     { pts: [[9.07, 0.81, 0], [9.07, 5.05, 0]], h: 0.97, panels: false },
@@ -146,23 +145,19 @@ export default {
     { x: 2.13, y: 3.61, z: 2.68, r: 0.62, color: '#1f1d1d', blade: '#2a211d', disc: '#101011', trim: true, gloss: true, hub: 0.062, deep: 0.08 }, { x: -2.0, y: 3.17, z: 2.75, r: 0.62, color: '#89b0c6', blade: '#6896b3', disc: '#151617' }, { x: 6.32, y: 1.86, z: 2.7, r: 0.62, color: '#7f8a62', blade: '#667660', disc: '#1f1d19' },
   ],
   boxes: [
-    // Black granite ledge under the stairwell railing, and the edge of the top step: stairs1 (3)
-    { x: 0, y: 3.96, z: 0, w: 3.37, d: 0.15, h: 0.02, mat: 'granite', name: 'Railing ledge' }, { x: 3.2, y: 3.0, z: 0, w: 0.17, d: 0.96, h: 0.02, mat: 'granite', name: 'Railing ledge' }, { x: 3.36, y: 2.8, z: 0, w: 0.89, d: 0.2, h: 0.004, mat: 'granite', name: 'Top step edge' },
-    // Hall 2: beam, lit shelf on the brown wall, distribution panel
+    // Black granite ledge under the stairwell railing, level with the floor. Open joints where it meets the stone of the top step, which is part of the short flight: stairs1 (3)
+    { x: 0, y: 3.96, z: -0.022, w: 3.37, d: 0.15, h: 0.026, mat: 'granite', name: 'Railing ledge' }, { x: 3.235, y: 3.345, z: -0.022, w: 0.135, d: 0.615, h: 0.026, mat: 'granite', name: 'Railing ledge' }, { x: 3.235, y: 3.243, z: -0.022, w: 0.135, d: 0.099, h: 0.026, mat: 'granite', name: 'Railing ledge' },
+    // The black step border on the wall runs on to the back of the top step, where the floor skirting takes over: hall2 (11)
+    { x: 4.234, y: 2.96, z: -0.022, w: 0.016, d: 0.312, h: 0.124, mat: 'black', name: 'Top step border' },
+    // Hall 2: beam, lit shelf on the brown wall. The distribution panel is in panelBoxes below.
     { x: 0, y: 1.98, z: 2.9, w: 4.25, d: 0.14, h: 0.4, color: HALL, name: 'Beam' }, { x: 0, y: 2.12, z: 2.9, w: 4.25, d: 0.06, h: 0.39, color: HALL, name: 'Beam' },
-    // Solid wall beside the upper flight, following its underside: stairs2 (9) and hall2 ceiling (4)
-    ...[[3.25, 4.25, 14 * R - 0.12], [3.01, 3.25, 15 * R - 0.13], [2.77, 3.01, 16 * R - 0.13], [2.53, 2.77, 17 * R - 0.13]].map(([a, b, z]) => ({ x: a, y: 1.98, z, w: b - a, d: 0.07, h: 2.9 - z, color: HALL, name: 'Wall beside stairs 2' })),
-    // Grey tile border where the landings and corner steps meet the walls: stairs2 (1) and (9)
-    ...[[0, 0, 2, 0.012, 0.87, R], [0, 0, 3, 0.87, 0.012, R], [4.238, 0, 13, 0.012, 0.87, 0], [3.25, 1.968, 15, 1, 0.012, 0], [0, 1.1, 19, 0.012, 0.88, 0], [0.99, 1.968, 19, 1.54, 0.012, 0]].map(([x, y, n, w, d, up]) => ({ x, y, z: n * R, w, d, h: 0.1 + up, mat: 'greyTile', name: 'Stair border' })),
     { x: 1.19, y: 4.82, z: 2.13, w: 1.97, d: 0.18, h: 0.05, mat: 'darkwood', name: 'Shelf' },
-    { x: 0, y: 2.93, z: 1.42, w: 0.015, d: 0.4, h: 0.3, mat: 'white', name: 'Distribution panel' },
-    // Laptop cupboard under stairs 2: two doors over a drop-down desk flap, facing RIGHT
-    { x: 2.2, y: 0, z: 0.78, w: 0.3, d: 0.62, h: 0.88, mat: 'wood', solid: true, name: 'Laptop cupboard' },
-    { x: 2.5, y: 0.01, z: 1.14, w: 0.003, d: 0.6, h: 0.006, mat: 'black' }, { x: 2.5, y: 0.307, z: 1.146, w: 0.003, d: 0.006, h: 0.51, mat: 'black' },
-    ...[[0.25, 1.4], [0.36, 1.4], [0.3, 1.07]].map(([y, z]) => ({ x: 2.5, y, z, w: 0.025, d: 0.03, h: 0.03, mat: 'steel' })),
+    // Above the hall 2 tube: blank plate behind its cable outlet, and a small white box with a slot in its side. See hall2 (9), (10) and (14).
+    { x: 0, y: 2.4275, z: 2.505, w: 0.008, d: 0.105, h: 0.105, mat: 'white' },
+    { x: 0, y: 2.265, z: 2.51, w: 0.042, d: 0.085, h: 0.165, mat: 'white' }, { x: 0.013, y: 2.264, z: 2.575, w: 0.013, d: 0.001, h: 0.055, mat: 'black' },
     // Four-door cupboard on the UP wall above the stairs
     { x: 0.61, y: 0, z: 2.22, w: 1.75, d: 0.035, h: 0.85, mat: 'darkwood', name: 'Stair cupboard' },
-    ...[1.05, 1.485, 1.92].map((x) => ({ x, y: 0.035, z: 2.23, w: 0.005, d: 0.003, h: 0.83, mat: 'black' })), ...[0.99, 1.1, 1.86, 1.97].map((x) => ({ x, y: 0.035, z: 2.6, w: 0.03, d: 0.025, h: 0.03, mat: 'steel' })),
+    ...[1.05, 1.485, 1.92].map((x) => ({ x, y: 0.035, z: 2.23, w: 0.005, d: 0.003, h: 0.83, mat: 'black' })),
     // Bedroom 2
     ...wardrobe(-3.5, 2.97, 4.6, [4.6, 5]),
     { x: -0.46, y: 4.55, z: 0.18, w: 0.31, d: 0.45, h: 0.33, mat: 'white' }, { x: -0.472, y: 4.58, z: 0.21, w: 0.012, d: 0.39, h: 0.27, mat: 'darkwood' }, { x: -0.47, y: 4.54, z: 0.51, w: 0.32, d: 0.46, h: 0.02, mat: 'darkwood', solid: true, name: 'Bedside drawer' },
@@ -175,6 +170,8 @@ export default {
     // Bedroom 3 balcony: up and down wall light body
     { x: 8.2, y: 2.1, z: 1.54, w: 0.07, d: 0.08, h: 0.12, mat: 'blackMetal', name: 'Balcony wall light' },
   ],
+  // Electrical panel on the hall 2 side of the bedroom 2 wall. Size and place read off hall2 (10) and hall2 (9).
+  panelBoxes: [{ at: [0, 3.425, 1.45], r: [0, -1], n: [1, 0], w: 0.375, h: 0.25 }],
   lights: [
     // Hall 2
     ...[[0.78, 3.04], [3.42, 3.04], [0.78, 4.2], [3.46, 4.2]].map(([x, y]) => ({ kind: 'spot', x, y, z: 2.99, tone: 'warm', src: 'hall2/hall2 ceiling/hall2 ceiling (5).jpg' })),
@@ -184,8 +181,8 @@ export default {
     { kind: 'tube', x: 0.04, y: 2.48, z: 2.48, normal: [1, 0, 0], len: 1.13, tone: 'cool', src: 'hall2/hall2 (10).jpg' },
     ...[1.45, 2.16, 2.88].map((x) => ({ kind: 'spot', x, y: 4.91, z: 2.125, tone: 'warm', src: 'hall2/hall2 (5).jpg' })),
     ...[0.228, 0.6, 0.96, 3.375, 3.725, 4.07].map((x) => ({ kind: 'spot', x, y: 5.08, z: 2.07, normal: [0, 0, -1], tone: 'cool', src: 'hall2/hall2 (4).jpg' })),
-    { kind: 'downlight', x: 3.75, y: 1.54, z: 14 * R - 0.005, tone: 'warm', src: 'hall2/hall2 (11).jpg' },
-    { kind: 'downlight', x: 3.61, y: 0.37, z: 12 * R - 0.005, tone: 'warm', src: 'hall2/hall2 ceiling/hall2 ceiling (4).jpg' },
+    { kind: 'downlight', x: 3.75, y: 1.54, z: 15 * R - 0.13, tone: 'warm', src: 'hall2/hall2 (11).jpg' },
+    { kind: 'downlight', x: 3.61, y: 0.37, z: 13 * R - 0.13, tone: 'warm', src: 'hall2/hall2 ceiling/hall2 ceiling (4).jpg' },
     // Stairs 2. The pendants, wall light and tube hang above the second floor surface.
     ...[0.255, 0.625, 0.995].map((x) => ({ kind: 'spot', x, y: -0.08, z: 2.04, normal: [0, 0, -1], tone: 'cool', src: 'stairs2/stairs2 (6).jpg' })),
     ...[0.9, 2.1, 3.3].map((x) => ({ kind: 'Light5', x, y: 0.95, z: 6.02, normal: [0, 0, -1], tone: 'warm', src: 'stairs2/stairs2 (2).jpg' })),
@@ -224,6 +221,8 @@ export default {
     }),
   ],
   plates: [
+    // Hall 2, between the electrical panel and the bedroom 2 door: hall2 (10) and (14)
+    { x: 0.02, y: 2.565, z: 1.3, layout: 'PosssO' },
     // Beside the bathroom doors, and high up for a water heater: room2 bathroom (2), (3) and room3 bathroom (2), (5)
     { x: -2.48, y: 0.23, z: 1.37, layout: 'SP' }, { x: -1.9, y: 0, z: 2.42, layout: 'P' }, { x: 6.77, y: 4.77, z: 1.37, layout: 'SP' }, { x: 6.15, y: 5, z: 2.42, layout: 'P' },
   ],

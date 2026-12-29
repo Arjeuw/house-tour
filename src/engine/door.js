@@ -1,7 +1,9 @@
 // Panel doors: the white bedroom doors, after room1 (7), room2 (4) and room3 (4), and the teak doors, after hall1 (4).
 // Every leaf is a 38 mm board with six panels that are truly set back on both faces. It sits in a stepped frame and
 // turns on its hinge pins, so an open leaf hangs beside the frame. Drawn straight into the merged floor meshes.
-import { rgb } from './geometry.js';
+// A door marked auto: true gets its leaf as a small group of its own instead, and main.js swings it like the main door.
+import * as THREE from 'three';
+import { Batch, rgb } from './geometry.js';
 import { textureSize } from './materials.js';
 
 const FW = 0.055, STEP = 0.013, OUT = 0.01, TH = 0.038, GAP = 0.003, PIN = 0.004;   // frame face, rebate, frame proud of the wall, leaf, gap around it, pin proud of the frame
@@ -29,6 +31,8 @@ export function lever(B, P, hr, hz, th) {
 }
 
 // f, t: wall frame and thickness. s0, s1, z0, z1: the opening. o: door entry of the floor data.
+// An automatic door returns the same kind of record as mainDoor. near: it opens within the first distance on the side it swings to, where
+// the leaf must be out of the way in time, and within the second on the other side. into: the direction it swings.
 export function panelDoor(B, f, t, o, s0, s1, z0, z1) {
   const teak = o.style === 'teak' || o.style === 'teakDouble', mat = teak ? 'teakDoor' : 'white', [su, sv] = textureSize(mat);
   const side = o.swing === 'left' ? 1 : -1, F = t / 2 + OUT, at = (s, v, z) => [...f.at(s, side * v), z];       // v runs through the wall, towards the room the door opens into
@@ -46,12 +50,13 @@ export function panelDoor(B, f, t, o, s0, s1, z0, z1) {
   }
 
   // ---------- leaves ----------
-  const lo = z0 + 0.008, hi = z1 - (FW - STEP) - GAP, inner = s1 - s0 - 2 * (FW - STEP), ang = o.open === false ? 0 : ((o.angle ?? 86) * Math.PI) / 180, C = Math.cos(ang), S = Math.sin(ang);
+  const lo = z0 + 0.008, hi = z1 - (FW - STEP) - GAP, inner = s1 - s0 - 2 * (FW - STEP), ang = o.open === false || o.auto ? 0 : ((o.angle ?? 86) * Math.PI) / 180, C = Math.cos(ang), S = Math.sin(ang), leaves = [];
   const leaf = (hinge, dir, W) => {
     // r: from the hinge edge. off: from the middle of the leaf, above 0 on the face towards the room it opens into
-    const V = F + PIN, mid = -PIN - 0.001 - TH / 2, P = (r, off = 0) => { const a = r + GAP * 0.5, q = mid + off; return f.at(hinge + dir * (a * C - q * S), side * (V + a * S + q * C)); };
+    const V = F + PIN, mid = -PIN - 0.001 - TH / 2, pin = f.at(hinge, side * V), D = o.auto ? new Batch() : B, [ox, oy] = o.auto ? pin : [0, 0];   // D takes everything that turns, seen from the pin when it moves
+    const P = (r, off = 0) => { const a = r + GAP * 0.5, q = mid + off, [x, y] = f.at(hinge + dir * (a * C - q * S), side * (V + a * S + q * C)); return [x - ox, y - oy]; };
     const way = (r, off, z) => { const a = P(0, 0), b = P(r, off); return [b[0] - a[0], b[1] - a[1], z]; }, seed = s0 * 0.37 + z0 * 0.21 + (dir > 0 ? 0 : 0.6);
-    const quad = (m, pts, out, turn, col) => face(B, m, pts.map(([r, k, z]) => [...P(r, k), z]), out, teak && m === mat ? pts.map(([r, , z]) => (turn ? [(z + seed) / su, r / sv] : [(r + seed) / su, z / sv])) : undefined, col);
+    const quad = (m, pts, out, turn, col) => face(D, m, pts.map(([r, k, z]) => [...P(r, k), z]), out, teak && m === mat ? pts.map(([r, , z]) => (turn ? [(z + seed) / su, r / sv] : [(r + seed) / su, z / sv])) : undefined, col);
     const H = hi - lo, st = Math.min(0.105, W * 0.13), bar = teak && W < 0.7 ? 0.07 : 0.095, pw = (W - 2 * st - bar) / 2, xs = [[st, st + pw], [W - st - pw, W - st]], zs = ROWS[teak ? 'teak' : 'white'].map(([a, b]) => [lo + H * a, lo + H * b]);
     const DEEP = 0.011, lip = 0.0015, cut = 0.0035, bev = 0.012;
     for (const s of [1, -1]) {
@@ -71,19 +76,24 @@ export function panelDoor(B, f, t, o, s0, s1, z0, z1) {
     quad(mat, [[0, -h, hi], [W, -h, hi], [W, h, hi], [0, h, hi]], [0, 0, 1], true); quad(mat, [[0, -h, lo], [W, -h, lo], [W, h, lo], [0, h, lo]], [0, 0, -1], true);
 
     // Four butt hinges: the pin, one flap on the edge of the leaf and one in the rebate of the frame
-    const pin = f.at(hinge, side * V);
     for (const k of [0.085, 0.37, 0.65, 0.93]) {
       const z = lo + H * k, a = z - 0.045, b = z + 0.045;
-      B.rod('satin', [...pin, a], [...pin, b], 0.0055, { n: 6 });
+      D.rod('satin', [pin[0] - ox, pin[1] - oy, a], [pin[0] - ox, pin[1] - oy, b], 0.0055, { n: 6 });
       quad('satin', [[-0.0006, -0.01, a], [-0.0006, h, a], [-0.0006, h, b], [-0.0006, -0.01, b]], way(-1, 0, 0));
       face(B, 'satin', [at(hinge + dir * 0.0006, F - 0.03, a), at(hinge + dir * 0.0006, F - 0.001, a), at(hinge + dir * 0.0006, F - 0.001, b), at(hinge + dir * 0.0006, F - 0.03, b)], vec(dir, 0, 0));
     }
-    const hz = lo + 1.0; if (o.style !== 'teakDouble') lever(B, P, W - 0.062, hz, TH);   // the main door has bolts only, see hall1 (4)
+    const hz = lo + 1.0; if (o.style !== 'teakDouble') lever(D, P, W - 0.062, hz, TH);   // the main door has bolts only, see hall1 (4)
     quad('satin', [[W + 0.0006, -0.011, hz - 0.11], [W + 0.0006, 0.011, hz - 0.11], [W + 0.0006, 0.011, hz + 0.07], [W + 0.0006, -0.011, hz + 0.07]], way(1, 0, 0));
     // Bolts on the room side: upright at the top, and a sliding one low on the lock side of the white doors
-    const r0 = W - 0.05, k = h + 0.002; B.beam('satin', P(r0 - 0.013, k), P(r0 + 0.013, k), 0.004, hi - 0.17, hi - 0.01); B.rod('satin', [...P(r0, h + 0.009), hi - 0.15], [...P(r0, h + 0.009), hi - 0.004], 0.005, { n: 6 });
-    if (!teak) { const z = lo + H * 0.25; B.beam('satin', P(W - 0.13, k), P(W - 0.004, k), 0.004, z - 0.014, z + 0.014); B.rod('satin', [...P(W - 0.12, h + 0.01), z], [...P(W - 0.002, h + 0.01), z], 0.006, { n: 6 }); }
+    const r0 = W - 0.05, k = h + 0.002; D.beam('satin', P(r0 - 0.013, k), P(r0 + 0.013, k), 0.004, hi - 0.17, hi - 0.01); D.rod('satin', [...P(r0, h + 0.009), hi - 0.15], [...P(r0, h + 0.009), hi - 0.004], 0.005, { n: 6 });
+    if (!teak) { const z = lo + H * 0.25; D.beam('satin', P(W - 0.13, k), P(W - 0.004, k), 0.004, z - 0.014, z + 0.014); D.rod('satin', [...P(W - 0.12, h + 0.01), z], [...P(W - 0.002, h + 0.01), z], 0.006, { n: 6 }); }
+    if (!o.auto) return;
+    const g = new THREE.Group(); D.meshes().forEach((m) => g.add(m)); g.position.set(pin[0], 0, pin[1]);
+    // Turning by +90 degrees carries page direction (x, y) to (y, -x)
+    const turn = dir * (dirS[1] * dirV[0] - dirS[0] * dirV[1]) > 0 ? 1 : -1; leaves.push({ group: g, open: (turn * (o.angle ?? 86) * Math.PI) / 180 });
   };
   const a = s0 + FW - STEP, b = s1 - FW + STEP;
   if (o.style === 'teakDouble') { leaf(a, 1, inner / 2 - GAP); leaf(b, -1, inner / 2 - GAP); } else if (o.hinge === 'b') leaf(b, -1, inner - GAP); else leaf(a, 1, inner - GAP);
+  // The balcony doors stand in the sun, so unlike the main door these leaves throw a shadow, and main.js renews it while they turn
+  if (o.auto) return { leaves, at: f.at((s0 + s1) / 2, 0), z: z0, into: dirV, near: [2.1, 1.2], shadow: true };
 }

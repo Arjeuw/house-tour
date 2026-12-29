@@ -27,10 +27,13 @@ export function threshold(B, f, t, o, s0, s1, z, roomFloor, off) {
     strip('wall', e + w, e - w, 0.0035, rgb('#5a524a'));
     return;
   }
-  const p = PIECES[q.kind], e = p.edge, P = (s, a, h) => [...f.at(s, a), z + h];
-  strip('black', t / 2 + 0.003, -t / 2 - 0.003, 0.002);
+  const p = PIECES[q.kind], e = p.edge, P = (s, a, h) => [...f.at(s, a + mid), z + h];
+  // deep: the slab lies only under the door, on the outside, and the room's tiles run on to it: work area (2), (5)
+  const R = roomFloor(1) ? 1 : -1, half = q.deep ? q.deep / 2 : t / 2, mid = q.deep ? -R * (t / 2 - half) : 0;
+  if (q.deep) strip(roomFloor(R), (R * t) / 2, mid + R * (half + 0.003), 0.002);
+  strip('black', mid + half + 0.003, mid - half - 0.003, 0.002);
   // Long faces from side to side: soft edge, top, soft edge. The ends stand inside the door frame.
-  const line = [[t / 2, 0.002], [t / 2, p.h - e * 0.7], [t / 2 - e * 0.35, p.h - e * 0.2], [t / 2 - e, p.h]].filter(([, h], i) => i === 0 || h > 0.0021);
+  const line = [[half, 0.002], [half, p.h - e * 0.7], [half - e * 0.35, p.h - e * 0.2], [half - e, p.h]].filter(([, h], i) => i === 0 || h > 0.0021);
   const all = [...line, ...line.map(([a, h]) => [-a, h]).reverse()];
   for (let i = 0; i < all.length - 1; i++) {
     const [a, h] = all[i], [b, g] = all[i + 1], c = [P(s0, a, h), P(s1, a, h), P(s1, b, g), P(s0, b, g)];
