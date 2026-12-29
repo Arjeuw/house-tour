@@ -7,6 +7,7 @@ import { Batch, rgb } from './geometry.js';
 import { withRelief, textureSize } from './materials.js';
 import { plate } from './plates.js';
 import { lampGlow, lampStrength } from './wallGlow.js';
+import { openings, roundLamp, tray } from './ceiling.js';
 import { edgeCove } from './coveGlow.js';
 import { panelDoor, lever } from './door.js';
 import { carvedDoors } from './loft.js';
@@ -91,12 +92,12 @@ export function buildFloor(data, models = {}) {
     surfaces.push({ poly: r.poly, z: zr, room: r, floor: data.id, not: cut ? voids : null });
     if (r.ceiling) {
       if (r.ceilingStyle === 'wood') B.flat('woodCeiling', r.poly, Z + r.ceiling, false);
-      else if (r.ceilingStyle !== 'open') B.flat('wall', r.poly, Z + r.ceiling, false, rgb(r.ceilingColor || CEIL));
+      else if (r.ceilingStyle !== 'open') B.flat('wall', r.poly, Z + r.ceiling, false, rgb(r.ceilingColor || CEIL), [0, 0], openings(data, r.poly, r.ceiling));
     }
   }
   for (const c of data.ceilings || []) {
     const z = Z + c.z, col = rgb(c.color || CEIL);
-    if (c.mat && c.mat !== 'white') B.flat(c.mat, c.poly, z, false); else B.flat('wall', c.poly, z, false, col);
+    if (c.mat && c.mat !== 'white') B.flat(c.mat, c.poly, z, false); else B.flat('wall', c.poly, z, false, col, [0, 0], openings(data, c.poly, c.z));
     const up = c.top ? Z + c.top : 0;
     if (up) c.poly.forEach((q, i) => { const n = c.poly[(i + 1) % c.poly.length]; const cw = area(c.poly) > 0; const [a, b] = cw ? [q, n] : [n, q]; B.upright('wall', a, b, z, up, { colors: Array(4).fill(rgb(c.color || CEIL, 0.93)) }); });
   }
@@ -424,7 +425,7 @@ export function buildFloor(data, models = {}) {
   }
 
   // ---------- lights ----------
-  const glowFlat = (x, y, z, r, c, k) => { const q = rgb(c, k); B.quad('glowRound', [x - r, y + r, z], [x + r, y + r, z], [x + r, y - r, z], [x - r, y - r, z], { uv: [[0, 0], [1, 0], [1, 1], [0, 1]], colors: [q, q, q, q] }); };
+  const glowFlat = (x, y, z, r, c, k, mat = 'glowRound') => { const q = rgb(c, k); B.quad(mat, [x - r, y + r, z], [x + r, y + r, z], [x + r, y - r, z], [x - r, y - r, z], { uv: [[0, 0], [1, 0], [1, 1], [0, 1]], colors: [q, q, q, q] }); };
   // Light only lands on a floor that is really there, not over a stairwell.
   const onFloor = (x, y, r) => !voids.some((v) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => inPoly(x + a, y + b, v)));
   const wallBy = wallAt;
@@ -442,13 +443,13 @@ export function buildFloor(data, models = {}) {
   for (const l of data.lights || []) {
     const z = Z + l.z, c = tone(l.tone), lamp = l.tone === 'cool' ? 'lampCool' : 'lampWarm', lit = l.on !== false;
     if (l.kind === 'downlight' || l.kind === 'spot') {
-      const r = l.r || (l.kind === 'spot' ? 0.035 : 0.065), poly = Array.from({ length: 12 }, (_, i) => [l.x + r * Math.cos((i * Math.PI) / 6), l.y + r * Math.sin((i * Math.PI) / 6)]);
-      B.flat(lit ? lamp : 'white', poly, z - 0.008, false);
-      if (l.trim) B.flat('white', poly.map(([x, y]) => [l.x + (x - l.x) * 1.35, l.y + (y - l.y) * 1.35]), z - 0.004, false);   // white ring around the lamp
+      const spot = l.kind === 'spot', r = l.r || (spot ? 0.033 : 0.062);
+      roundLamp(B, { x: l.x, y: l.y, z, r, mat: lit ? lamp : 'white', spot });
       if (!lit) continue;
-      glowFlat(l.x, l.y, z - 0.012, r * 4, c, 0.4);
+      // Halo on the ceiling: tight and bright, then wide and faint
+      glowFlat(l.x, l.y, z - 0.008, r * 3.4, c, 0.42, 'glowHalo'); glowFlat(l.x, l.y, z - 0.0095, spot ? 0.2 : 0.34, c, spot ? 0.1 : 0.15, 'glowHalo');
       const hit = l.kind === 'downlight' && wallBy(l.x, l.y, z - 0.3, 0.6);
-      if (hit) lampGlow(B, 'fan', hit, roomAt, z, l.tone === 'cool' ? '#e6f0ff' : '#ffe0ae', l.k ?? lampStrength(hit, 1.6));
+      if (hit) lampGlow(B, 'fan', hit, roomAt, z, l.tone === 'cool' ? '#dfecff' : '#ffdca4', l.k ?? lampStrength(hit, 2.7));
       const rm = roomAt(l.x, l.y);
       if (rm && onFloor(l.x, l.y, 0.7)) glowFlat(l.x, l.y, Z + (rm.z || 0) + 0.012, l.kind === 'spot' ? 0.6 : 0.95, c, 0.045);
     } else if (l.kind === 'tube' || l.kind === 'bar') {
@@ -469,9 +470,9 @@ export function buildFloor(data, models = {}) {
       placed.push({ ...l, hit, zAbs: z });
       if (hit && lit) {
         // z is the middle of the wall plate. The strip of Light2 hangs a little lower.
-        if (l.kind === 'Light2') lampGlow(B, 'bar', hit, roomAt, z - 0.024, '#ffe3ad', l.k ?? lampStrength(hit, 4.2));
-        else if (l.kind === 'Light3') lampGlow(B, 'loops', hit, roomAt, z, '#e9fff2', l.k ?? lampStrength(hit, 2));
-        else wallGlow(hit, z + 0.08, 1.3, 1.3, c, 0.2);
+        if (l.kind === 'Light2') lampGlow(B, 'bar', hit, roomAt, z - 0.024, '#ffdf9f', l.k ?? lampStrength(hit, 5.4));
+        else if (l.kind === 'Light3') lampGlow(B, 'loops', hit, roomAt, z, '#e9fff2', l.k ?? lampStrength(hit, 2.6));
+        else { wallGlow(hit, z + 0.1, 1.8, 1.8, c, 0.3); wallGlow(hit, z + 0.12, 0.7, 0.7, c, 0.62); }
       }
       if (!hit && lit) { const rm = roomAt(l.x, l.y); if (rm && onFloor(l.x, l.y, 0.8)) glowFlat(l.x, l.y, Z + (rm.z || 0) + 0.012, 1.1, c, 0.08); }
     }
@@ -479,6 +480,7 @@ export function buildFloor(data, models = {}) {
   // Hidden cove light: a bright edge and a soft fade across the ceiling.
   for (const v of data.coves || []) {
     if (v.to) { edgeCove(B, v, Z); continue; }
+    if (v.up) { tray(B, v, Z); continue; }
     const z = Z + v.z - 0.014, W = v.width || 0.42, q = rgb(v.tone === 'cool' ? '#e4efff' : v.tone === 'amber' ? '#ffb01e' : '#ffc04a', 1.1 + (v.k || 0.75) * 0.5), pts = v.pts, n = pts.length, sg = v.closed ? Math.sign(area(pts)) : 1;
     const sides = v.glow === 'both' || !v.closed ? [1, -1] : v.glow === 'out' ? [-1] : [1];
     // Point at distance w beside corner i, on the bisector, so neighbouring strips meet cleanly.

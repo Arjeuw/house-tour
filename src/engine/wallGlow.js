@@ -50,7 +50,7 @@ export function lampGlowMaterial() {
 // A lamp shows strongly on a dark wall and only gently on a pale one, as in the photos. full: strength on the green wall.
 export function lampStrength(hit, full) {
   const c = hit.w && (hit.side > 0 ? hit.w.left : hit.w.right), [r, g, b] = rgb(typeof c === 'string' ? c : '#c8d0b0'), light = 0.21 * r + 0.72 * g + 0.07 * b;
-  return full * Math.min(1.1, Math.max(0.3, 0.23 / light));
+  return full * Math.min(1.1, Math.max(0.44, 0.23 / light));
 }
 
 // hit: the wall behind the lamp. z: height of the lamp. colour and k: how much brighter the wall gets at the brightest point.

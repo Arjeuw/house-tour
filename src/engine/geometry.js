@@ -42,9 +42,9 @@ export class Batch {
   }
 
   // Flat polygon facing up or down.
-  flat(mat, poly, z, up = true, color, offset = [0, 0]) {
+  flat(mat, poly, z, up = true, color, offset = [0, 0], holes = []) {
     const s = this.set(mat), k = s.p.length / 3, [su, sv] = textureSize(mat);
-    const tri = THREE.ShapeUtils.triangulateShape(poly.map((q) => new THREE.Vector2(q[0], q[1])), []);
+    const V = (p) => p.map((q) => new THREE.Vector2(q[0], q[1])), tri = THREE.ShapeUtils.triangulateShape(V(poly), holes.map(V)); poly = [poly, ...holes].flat();   // holes: outlines that stay open
     poly.forEach((q) => { s.p.push(q[0], z, q[1]); s.n.push(0, up ? 1 : -1, 0); alongY(mat) ? s.u.push((q[1] - offset[1]) / su, (q[0] - offset[0]) / sv) : s.u.push((q[0] - offset[0]) / su, -(q[1] - offset[1]) / sv); s.c.push(...(color || WHITE)); });
     tri.forEach(([a, b, c]) => {
       const cr = (poly[b][0] - poly[a][0]) * (poly[c][1] - poly[a][1]) - (poly[b][1] - poly[a][1]) * (poly[c][0] - poly[a][0]);

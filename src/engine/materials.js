@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { surface, normalFrom, dataTexture } from './surfaces.js';
 import { lampGlowMaterial } from './wallGlow.js';
 import { coveFadeMaterial } from './coveGlow.js';
+import { trayGlowMaterial } from './ceiling.js';
 
 export const quality = { scale: 1 };   // texture size factor, set before the house is built
 
@@ -133,10 +134,15 @@ function place(t, d) {
 export function material(name) {
   if (cache.has(name)) return cache.get(name);
   let m;
-  if (name === 'glowRound' || name === 'glowStrip') {
+  if (name === 'glowHalo') {
+    // Halo around a ceiling lamp. Phones draw straight to the screen, where the same light would look twice as strong.
+    m = material('glowRound').clone(); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <colorspace_fragment>', '#include <colorspace_fragment>\n if (linearToOutputTexel(vec4(0.5)).r > 0.6) gl_FragColor.rgb *= 0.42;'); };
+  } else if (name === 'glowRound' || name === 'glowStrip') {
     m = new THREE.MeshBasicMaterial({ map: glowTexture(name === 'glowRound' ? 'round' : 'strip'), vertexColors: true, transparent: true, depthWrite: false, blending: name === 'glowRound' ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide, forceSinglePass: true });
   } else if (name === 'glowLamp') {
     m = lampGlowMaterial();
+  } else if (name === 'glowTray') {
+    m = trayGlowMaterial();
   } else if (name === 'glowCove') {
     m = coveFadeMaterial();
   } else if (name === 'shade') {

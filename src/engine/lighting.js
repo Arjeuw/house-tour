@@ -101,13 +101,13 @@ export class HouseLight {
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
     this.base = makeEnvironment(renderer); scene.environment = this.base; scene.environmentIntensity = 0.5;
-    this.sky = new THREE.HemisphereLight('#fffaf2', '#cdbfae', 0.8); scene.add(this.sky);
+    this.sky = new THREE.HemisphereLight('#fbfaf8', '#d3cabd', 0.66); scene.add(this.sky);
     // Evening sun from the side passage and rear, as in the terrace, dining, Bedroom 1 and stairs2 photos
     const sun = this.sunLight = new THREE.DirectionalLight('#ffd6a0', 3.4), at = new THREE.Vector3(1.5, 3.5, 2.5), dir = new THREE.Vector3(-0.5, 0.52, 0.86).normalize();
     sun.position.copy(at).addScaledVector(dir, 24); sun.target.position.copy(at); sun.castShadow = true; sun.shadow.mapSize.setScalar(phone ? 1536 : 4096); sun.shadow.radius = 5; sun.shadow.bias = -0.0002; sun.shadow.normalBias = 0.015;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 9, bottom: -9, near: 4, far: 46 }); sun.shadow.camera.updateProjectionMatrix(); scene.add(sun, sun.target);
     // The lamp of the room the visitor is in
-    const lamp = this.lamp = new THREE.PointLight('#ffe7c4', 0, 9, 1.6); lamp.castShadow = !phone; lamp.shadow.mapSize.setScalar(512); lamp.shadow.radius = 5; lamp.shadow.bias = -0.002; lamp.shadow.normalBias = 0.03; lamp.shadow.camera.near = 0.08; scene.add(lamp);
+    const lamp = this.lamp = new THREE.PointLight('#fff0dd', 0, 9, 1.6); lamp.castShadow = !phone; lamp.shadow.mapSize.setScalar(512); lamp.shadow.radius = 5; lamp.shadow.bias = -0.002; lamp.shadow.normalBias = 0.03; lamp.shadow.camera.near = 0.08; scene.add(lamp);
     this.sunDir = dir;
   }
 
@@ -146,7 +146,7 @@ export class HouseLight {
     const xs = r.poly.map((q) => q[0]), ys = r.poly.map((q) => q[1]), z = floor.data.z + (r.z || 0), high = r.ceiling || (r.outdoor ? 6 : floor.data.ceiling || 3);
     let cx = 0, cy = 0; const n = 7, inside = (x, y) => { let c = false; const p = r.poly; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [d, e] = p[j]; if (b > y !== e > y && x < ((d - a) * (y - b)) / (e - b) + a) c = !c; } return c; }, x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     let k = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = x0 + ((i + 0.5) / n) * (x1 - x0), y = y0 + ((j + 0.5) / n) * (y1 - y0); if (inside(x, y)) { cx += x; cy += y; k++; } } cx /= k || 1; cy /= k || 1;
-    const e = { min: new THREE.Vector3(x0, z, y0), max: new THREE.Vector3(x1, z + high, y1), pos: new THREE.Vector3(cx, z + Math.min(1.35, high * 0.5), cy), lamp: r.lamp ? new THREE.Vector3(r.lamp[0], z + r.lamp[2], r.lamp[1]) : new THREE.Vector3(cx, z + Math.min(high - 0.35, 2.02), cy), power: r.outdoor ? 0 : 1.9 + Math.min(2.6, (x1 - x0) * (y1 - y0) * 0.15), shine: r.outdoor ? 1.15 : (x1 - x0) * (y1 - y0) < 5 ? 0.72 : 0.5 };
+    const e = { min: new THREE.Vector3(x0, z, y0), max: new THREE.Vector3(x1, z + high, y1), pos: new THREE.Vector3(cx, z + Math.min(1.35, high * 0.5), cy), lamp: r.lamp ? new THREE.Vector3(r.lamp[0], z + r.lamp[2], r.lamp[1]) : new THREE.Vector3(cx, z + Math.min(high - 0.35, 2.02), cy), power: r.outdoor ? 0 : 1.75 + Math.min(1.0, (x1 - x0) * (y1 - y0) * 0.075), shine: r.outdoor ? 1.15 : (x1 - x0) * (y1 - y0) < 5 ? 0.72 : 0.5 };
     this.lamp.position.copy(e.lamp); this.lamp.intensity = e.power; this.renderer.shadowMap.needsUpdate = true;
     if (!this.cube) { this.cube = new THREE.WebGLCubeRenderTarget(this.phone ? 64 : 128, { type: THREE.HalfFloatType }); this.cubeCam = new THREE.CubeCamera(0.05, 60, this.cube); this.scene.add(this.cubeCam); this.filter = new THREE.PMREMGenerator(this.renderer); }
     probe.uProbeMax.value.copy(probe.uProbeMin.value); this.scene.environment = this.base; this.cubeCam.position.copy(e.pos); this.cubeCam.update(this.renderer, this.scene);

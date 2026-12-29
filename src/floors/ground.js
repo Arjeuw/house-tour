@@ -99,10 +99,9 @@ export default {
     // Trim rings of the small lamps in and below the lit shelf
     ...[-2.647, -1.807, -0.953].map((x) => ({ poly: disc(x, 2.475, 0.046), z: 2.899, color: '#e2ded5' })), ...[-2.47, -1.81, -1.14].map((x) => ({ poly: disc(x, 2.475, 0.046), z: 2.1975, color: '#d6d1c7' })),
     { poly: [[-3.5, 2.55], [0, 2.55], [0, 3.95], [0, 5], [-3.5, 5]], z: 3.05 },
-    { poly: [[-1.77, 3.0], [-0.99, 3.78], [-1.77, 4.56], [-2.55, 3.78]], z: 2.97, top: 3.05, color: '#e9e6e0' },
+    { poly: [[-1.77, 3.0], [-0.99, 3.78], [-1.77, 4.56], [-2.55, 3.78]], z: 2.99, top: 3.15, color: '#e9e6e0' },
     { poly: rect(1.4, 1.35, 1.401, 1.351), z: 3.05 },
-    { poly: rect(0.82, 0.8, 2.66, 3.22), z: 2.99, top: 3.05, color: '#dcd9d3' },
-    { poly: rect(1.25, 1.25, 2.28, 2.83), z: 2.985, color: '#f1dd9c' },
+    { poly: rect(0.82, 0.8, 2.66, 3.22), z: 2.99, top: 3.15, color: '#dcd9d3' },
     { poly: rect(-3.5, 0, -0.15, 1.65), z: 2.92, top: 3.05, color: '#dfdfdd' },
     { poly: [[5, 3.69], [8, 3.69], [8, 5], [5, 5]], z: 2.9, top: 3.05, color: '#e4e4d2' },
     // Bedroom 1: green square around the fan, up to the lower ceiling, with the shade of its edge. See room1 (2) and (5).
@@ -122,14 +121,14 @@ export default {
     { pts: [[3.35, 4, 2.586], [3.2, 4, 2.586], [3.2, 4, 2.93], [3.35, 4, 2.93]], color: OLIVE },
   ],
   coves: [
-    { pts: rect(0.36, 0.37, 3.1, 3.6), closed: true, z: 3.05, tone: 'warm', width: 0.42 },
-    { pts: rect(0.82, 0.8, 2.66, 3.22), closed: true, z: 3.05, tone: 'warm', width: 0.26, glow: 'out', k: 0.5 },
-    { pts: rect(1.25, 1.25, 2.28, 2.83), closed: true, z: 2.983, tone: 'warm', width: 0.4 },
-    { pts: rect(3.5, 0.47, 4.1, 2.17), closed: true, z: 3.05, tone: 'warm', width: 0.28 },
-    { pts: rect(-3.08, 2.98, -0.46, 4.58), closed: true, z: 3.05, tone: 'warm', width: 0.38 },
-    { pts: [[-1.77, 3.0], [-0.99, 3.78], [-1.77, 4.56], [-2.55, 3.78]], closed: true, z: 3.05, tone: 'cool', width: 0.2, glow: 'out', k: 0.5 },
+    { pts: rect(0.36, 0.37, 3.1, 3.6), closed: true, z: 3.05, up: 0.1, tone: 'warm', width: 0.42 },
+    { pts: rect(0.82, 0.8, 2.66, 3.22), closed: true, z: 3.05, up: 0.1, tone: 'warm', width: 0.26, glow: 'out', k: 0.85 },
+    { pts: rect(1.25, 1.25, 2.28, 2.83), closed: true, z: 2.99, up: 0.11, tone: 'warm', width: 0.5, k: 1.15 },
+    { pts: rect(3.5, 0.47, 4.1, 2.17), closed: true, z: 3.05, up: 0.1, tone: 'warm', width: 0.3 },
+    { pts: rect(-3.08, 2.98, -0.46, 4.58), closed: true, z: 3.05, up: 0.1, tone: 'warm', width: 0.4 },
+    { pts: [[-1.77, 3.0], [-0.99, 3.78], [-1.77, 4.56], [-2.55, 3.78]], closed: true, z: 3.05, up: 0.1, tone: 'cool', width: 0.24, glow: 'out', k: 0.9 },
     { pts: [[-3.5, 1.65], [-0.15, 1.65]], to: [0, 1], z: 3.05, low: 2.92, reach: 0.75, over: 0.13 },
-    { pts: [[7.72, 2.2], [7.33, 1.75], [5.76, 1.67], [5.3, 2.07], [5.27, 3.28], [5.8, 3.3], [5.82, 2.44], [7.11, 2.48], [7.12, 3.34], [7.68, 3.35]], closed: true, z: 3.05, tone: 'warm', width: 0.22 },
+    { pts: [[7.72, 2.2], [7.33, 1.75], [5.76, 1.67], [5.3, 2.07], [5.27, 3.28], [5.8, 3.3], [5.82, 2.44], [7.11, 2.48], [7.12, 3.34], [7.68, 3.35]], closed: true, z: 3.05, up: 0.1, tone: 'warm', width: 0.24 },
   ],
   stairs: [
     { x: -0.41, y: 4.1, w: 3.76, d: 0.9, dir: '+x', z0: 0, risers: 15, rise: 0.165, mat: 'granite', skirt: 'ab', skirtFrom: { a: 1.137 }, skirtWrap: { a: 0.024 }, wider: { to: 1.137, by: 0.07, lip: 0.01, cap: 0.027, under: 0 }, arris: true },
@@ -147,7 +146,7 @@ export default {
     { a: [5.688, 4.988], b: [5.978, 4.988], z0: 0.8885, h: 1.2115, kind: 'mirror' },
   ],
   fans: [
-    { x: 1.76, y: 2.04, z: 2.68, r: 0.62, color: '#77716b', blade: '#2c1e18', disc: '#101011', dome: true, trim: true }, { x: -1.77, y: 3.78, z: 2.65, r: 0.62, type: 'flat', color: '#191a1d', turn: 0.35 },
+    { x: 1.76, y: 2.04, z: 2.68, top: 3.1, r: 0.62, color: '#77716b', blade: '#2c1e18', disc: '#101011', dome: true, trim: true }, { x: -1.77, y: 3.78, z: 2.65, r: 0.62, type: 'flat', color: '#191a1d', turn: 0.35 },
     { x: -1.57, y: 1.25, z: 2.62, r: 0.45, type: 'small', color: '#ddd8cc', top: 2.92 }, { x: 6.48, y: 3.3, z: 2.7, r: 0.62, color: '#82967f', blade: '#607963', disc: '#161717' },
   ],
   // Two framed niches and the electrical panel on the hall side of the kitchen wall. Sizes and spacing read off hall1 (8).
@@ -235,7 +234,7 @@ export default {
     { kind: 'Light1', x: 2.18, y: 0.02, z: 2.55, tone: 'warm', src: 'Hall1/hall1 (13).jpg' }, { kind: 'Light2', x: 1.71, y: 0.02, z: 2.13, tone: 'warm', src: 'Hall1/hall1 (13).jpg' },
     { kind: 'Light2', x: 0.02, y: 0.64, z: 2.158, tone: 'warm', src: 'Hall1/hall1 (8).jpg' }, { kind: 'Light2', x: 0.02, y: 1.82, z: 2.158, tone: 'warm', src: 'Hall1/hall1 (8).jpg' },
     { kind: 'tube', x: 0.04, y: 1.25, z: 2.48, tone: 'cool' },
-    ...[1.5975, 2.998].map((x) => ({ kind: 'spot', x, y: 3.893, z: 2.463, r: 0.031, trim: true, tone: 'warm' })), ...[1.47, 2.32, 3.148].map((x) => ({ kind: 'spot', x, y: 3.8, z: 2.114, r: 0.018, trim: true, tone: 'warm' })),
+    ...[1.5975, 2.998].map((x) => ({ kind: 'spot', x, y: 3.893, z: 2.463, r: 0.029, tone: 'warm' })), ...[1.47, 2.32, 3.148].map((x) => ({ kind: 'spot', x, y: 3.8, z: 2.114, r: 0.018, tone: 'warm' })),
     { kind: 'spot', x: -0.075, y: 2.736, z: 2.168, tone: 'warm' }, { kind: 'spot', x: -0.075, y: 3.112, z: 2.536, tone: 'warm' },
     ...[[-1.77, 2.76], [-1.77, 4.8], [-3.28, 3.78], [-0.28, 3.78]].map(([x, y]) => ({ kind: 'downlight', x, y, z: 3.05, tone: 'warm' })),
     { kind: 'Light1', x: -1.79, y: 4.98, z: 2.62, tone: 'warm', src: 'Hall1 Dinning area (6).jpg' }, { kind: 'Light2', x: -1.57, y: 4.98, z: 2.13, tone: 'warm', src: 'Hall1 Dinning area (6).jpg' },

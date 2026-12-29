@@ -56,7 +56,7 @@ export const kitchenWindow = { meta: windowMeta, create(options = {}) {
     for (const s of [-1, 1]) kit.add(teak, box(st, h, t), { p: [x + (s * (w - st)) / 2, cy, z] });
     kit.add(teak, turn(box(gw, rt, t)), { p: [x, y1 - rt / 2, z] }); kit.add(teak, turn(box(gw, rb, t)), { p: [x, y0 + rb / 2, z] });
     // Small rounded bead around the glass, wooden pins in the corners
-    for (const s of [-1, 1]) kit.add(teak, box(0.007, h - rt - rb, 0.008), { p: [x + s * (gw / 2 - 0.0035), (y0 + rb + y1 - rt) / 2, z + 0.004] });
+    for (const s of [-1, 1]) kit.add(teak, box(0.007, h - rt - rb, 0.008), { p: [x + s * (gw / 2 - 0.0035), (y0 + rb + y1 - rt) / 2, z + 0.005] });
     kit.add(glass, new THREE.PlaneGeometry(gw, h - rt - rb), { p: [x, (y0 + rb + y1 - rt) / 2, z] });
     for (const sx of [-1, 1]) for (const [px, py] of [[0.034, 0.02], [0.034, 0.045]]) { kit.add(mats.iron(), box(0.006, 0.006, 0.001), { p: [x + sx * (w / 2 - px), y1 - py, z + t / 2 + 0.0004] }); kit.add(mats.iron(), box(0.006, 0.006, 0.001), { p: [x + sx * (w / 2 - px), y0 + py, z + t / 2 + 0.0004] }); }
     for (const f of [0.264, 0.513, 0.756]) kit.add(steel, cyl(0.0095, 0.0095, w + 0.004, 12, true), { p: [x, y1 - f * h, -0.018], r: across });

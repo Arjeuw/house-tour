@@ -96,19 +96,18 @@ export default {
   ],
   ceilings: [
     // Hall 2: stepped tray with the fan panel in the middle
-    { poly: rect(0.6, 2.85, 3.67, 4.4), z: 2.99, top: 3.05, color: '#c4bfb4' },
-    { poly: rect(0.99, 3.25, 3.3, 3.98), z: 2.985, color: '#f1e6b4' },
+    { poly: rect(0.6, 2.85, 3.67, 4.4), z: 2.99, top: 3.15, color: '#c4bfb4' },
     // Lowered dressing areas, balconies
     { poly: rect(-3.5, 0, -2.6, 1.18), z: 2.12, top: 3.05, color: WHITE }, { poly: rect(6.89, 3.82, 8, 5), z: 2.12, top: 3.05, color: WHITE },
     { poly: rect(-4.48, -0.2, -3.7, 3.43), z: 2.25, color: '#d9cfb9' },
     { poly: [[8.2, 0.61], [9.15, 0.61], [9.15, 5.6], [8, 5.6], [8, 5.2], [8.2, 5.2]], z: 2.45, color: MOSS_CEIL },
   ],
   coves: [
-    { pts: rect(0.29, 2.53, 3.96, 4.7), closed: true, z: 3.05, tone: 'warm', width: 0.32 },
-    { pts: rect(0.6, 2.85, 3.67, 4.4), closed: true, z: 3.05, tone: 'warm', width: 0.22, glow: 'out', k: 0.5 },
-    { pts: rect(0.99, 3.25, 3.3, 3.98), closed: true, z: 2.983, tone: 'warm', width: 0.3 },
-    { pts: [[-0.44, 1.64], [-3.17, 1.64], [-3.17, 4.68], [-0.44, 4.68], [-0.44, 3.8], [-2.23, 3.8], [-2.23, 2.55], [-0.44, 2.55]], closed: true, z: 3.05, tone: 'warm', width: 0.22 },
-    { pts: [[7.69, 0.92], [7.12, 0.31], [4.73, 0.31], [4.73, 3.43], [7.05, 3.43], [7.67, 2.85], [7.67, 2.5], [5.9, 2.5], [5.9, 1.21], [7.69, 1.21]], closed: true, z: 3.05, tone: 'warm', width: 0.22 },
+    { pts: rect(0.29, 2.53, 3.96, 4.7), closed: true, z: 3.05, up: 0.1, tone: 'pale', width: 0.32 },
+    { pts: rect(0.6, 2.85, 3.67, 4.4), closed: true, z: 3.05, up: 0.1, tone: 'pale', width: 0.22, glow: 'out', k: 0.9 },
+    { pts: rect(0.99, 3.25, 3.3, 3.98), closed: true, z: 2.99, up: 0.11, tone: 'pale', width: 0.34 },
+    { pts: [[-0.44, 1.64], [-3.17, 1.64], [-3.17, 4.68], [-0.44, 4.68], [-0.44, 3.8], [-2.23, 3.8], [-2.23, 2.55], [-0.44, 2.55]], closed: true, z: 3.05, up: 0.1, tone: 'peach', width: 0.26 },
+    { pts: [[7.69, 0.92], [7.12, 0.31], [4.73, 0.31], [4.73, 3.43], [7.05, 3.43], [7.67, 2.85], [7.67, 2.5], [5.9, 2.5], [5.9, 1.21], [7.69, 1.21]], closed: true, z: 3.05, up: 0.065, tone: 'peach', width: 0.24 },
   ],
   // Stairs 2 is drawn by engine/stairs2.js. The steps marked `own` are its walking surfaces.
   stairs2: { wall: HALL },
@@ -142,7 +141,7 @@ export default {
     { a: [6.27, 4.99], b: [6.69, 4.99], z0: 1.34, h: 0.455, kind: 'mirror' },
   ],
   fans: [
-    { x: 2.13, y: 3.61, z: 2.68, r: 0.62, color: '#1f1d1d', blade: '#2a211d', disc: '#101011', trim: true, gloss: true, hub: 0.062, deep: 0.08 }, { x: -2.0, y: 3.17, z: 2.75, r: 0.62, color: '#89b0c6', blade: '#6896b3', disc: '#151617' }, { x: 6.32, y: 1.86, z: 2.7, r: 0.62, color: '#7f8a62', blade: '#667660', disc: '#1f1d19' },
+    { x: 2.13, y: 3.61, z: 2.68, top: 3.1, r: 0.62, color: '#1f1d1d', blade: '#2a211d', disc: '#101011', trim: true, gloss: true, hub: 0.062, deep: 0.08 }, { x: -2.0, y: 3.17, z: 2.75, r: 0.62, color: '#89b0c6', blade: '#6896b3', disc: '#151617' }, { x: 6.32, y: 1.86, z: 2.7, r: 0.62, color: '#7f8a62', blade: '#667660', disc: '#1f1d19' },
   ],
   boxes: [
     // Black granite ledge under the stairwell railing, level with the floor. Open joints where it meets the stone of the top step, which is part of the short flight: stairs1 (3)
@@ -150,6 +149,7 @@ export default {
     // The black step border on the wall runs on to the back of the top step, where the floor skirting takes over: hall2 (11)
     { x: 4.234, y: 2.96, z: -0.022, w: 0.016, d: 0.312, h: 0.124, mat: 'black', name: 'Top step border' },
     // Hall 2: beam, lit shelf on the brown wall. The distribution panel is in panelBoxes below.
+    { x: 0, y: 2.1, z: 3.06, w: 4.25, d: 0.2, h: 0.02, mat: 'shade' },   // unseen: keeps the sun out of the joint between beam and ceiling
     { x: 0, y: 1.98, z: 2.9, w: 4.25, d: 0.14, h: 0.4, color: HALL, name: 'Beam' }, { x: 0, y: 2.12, z: 2.9, w: 4.25, d: 0.06, h: 0.39, color: HALL, name: 'Beam' },
     { x: 1.19, y: 4.82, z: 2.13, w: 1.97, d: 0.18, h: 0.05, mat: 'darkwood', name: 'Shelf' },
     // Above the hall 2 tube: blank plate behind its cable outlet, and a small white box with a slot in its side. See hall2 (9), (10) and (14).
