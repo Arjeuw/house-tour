@@ -39,7 +39,7 @@ function loft(rings, crease = 0.75) {
 }
 
 /** Ribbed flexible pipe through 3D points: a round tube whose rings are a little fatter every second step. */
-function ribbed(points, radius, segments, radial, swell = 0.05) {
+export function ribbed(points, radius, segments, radial, swell = 0.05) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal'), g = new THREE.TubeGeometry(curve, segments, radius, radial, false), pos = g.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
   for (let i = 0; i <= segments; i++) { curve.getPointAt(i / segments, c); const k = i % 2 ? 1 + swell : 1; for (let j = 0; j <= radial; j++) { const q = i * (radial + 1) + j; v.fromBufferAttribute(pos, q).sub(c).multiplyScalar(k).add(c); pos.setXYZ(q, v.x, v.y, v.z); } }
   g.computeVertexNormals(); return g;

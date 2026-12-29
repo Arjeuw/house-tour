@@ -54,12 +54,13 @@ export function railing(B, a, b, Z, o) {
   }
   bars.forEach((u) => bar(Math.min(L - 0.012, Math.max(0.012, u))));
   (panels || []).forEach(([p, q], i) => carved(B, at, [ux, uy], D, p + 0.0115, q - 0.0115, (u) => line(u, foot + 0.01), (u) => line(u, up - 0.01), a[0] * 0.31 + a[1] * 0.17 + i * 0.37));
-  for (const [u, h] of o.layout?.legs || []) bar(u, h, foot);
+  // Legs that stand beside the steps, each fixed to the side of a step with a small plate. reach: how far the step is away.
+  for (const [u, h, reach] of o.layout?.legs || []) { bar(u, h, foot); if (reach) { const [x, y] = at(u, 0); B.box(bm, x - 0.016, y, line(u, h) + 0.004, 0.032, reach, 0.045); } }
 }
 
 // Square post: teak foot, black shaft, teak head with a collar and a stepped cap. top: height of the cap above z.
 export function newel(B, x, y, z, top, bm = 'blackMetal') {
   const box = (m, w, z0, h) => B.box(m, x - w / 2, y - w / 2, z + z0, w, w, h);
-  box('goldTeak', 0.128, 0, 0.022); box('goldTeak', 0.106, 0.022, 0.15); box('goldTeak', 0.118, 0.172, 0.014); box(bm, 0.078, 0.186, top - 0.186 - 0.27);
+  box('goldTeak', 0.128, 0.002, 0.02); box('goldTeak', 0.106, 0.022, 0.15); box('goldTeak', 0.118, 0.172, 0.014); box(bm, 0.078, 0.186, top - 0.186 - 0.27);
   box('goldTeak', 0.124, top - 0.27, 0.016); box('goldTeak', 0.104, top - 0.254, 0.214); box('goldTeak', 0.116, top - 0.04, 0.012); box('goldTeak', 0.134, top - 0.028, 0.016); box('goldTeak', 0.112, top - 0.012, 0.012);
 }

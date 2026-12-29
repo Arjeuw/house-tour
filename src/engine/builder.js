@@ -10,6 +10,7 @@ import { lampGlow, lampStrength } from './wallGlow.js';
 import { edgeCove } from './coveGlow.js';
 import { panelDoor, lever } from './door.js';
 import { carvedDoors } from './loft.js';
+import { carvedScreen } from './screen.js';
 import { wallNiche, panelBox } from './niche.js';
 import { mainDoor } from './mainDoor.js';
 import { railing, newel } from './railing.js';
@@ -226,10 +227,10 @@ export function buildFloor(data, models = {}) {
     const n = PANES[style] || Math.max(1, Math.round((s1 - s0) / 0.5)), mid = (s0 + s1) / 2;
     // The room side gets the steel bars; the shutters sit nearer the outside.
     const inside = roomAt(...f.at(mid, -t / 2 - 0.15)) && !roomAt(...f.at(mid, -t / 2 - 0.15)).outdoor ? -1 : 1;
-    const wanted = { white2: ['window1', { sashes: 2 }], white3: ['window1', { sashes: 3 }], wood1: ['window2', { sashes: 1 }], wood3: ['window2', { sashes: 3 }], bath: ['bathroomWindow', {}] }[style];
+    const wanted = { white2: ['window1', { sashes: 2 }], white3: ['window1', { sashes: 3 }], wood1: ['window2', { sashes: 1 }], wood3: ['window2', { sashes: 3 }], bath: ['bathroomWindow', {}], wood4: ['kitchenWindow', {}, 0.035] }[style];
     if (wanted && models.item) {
       const m = models.item(wanted[0], wanted[1]); m.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(m), size = b.getSize(new THREE.Vector3()), q = f.at(mid, inside * (t / 2 - 0.055)), g = new THREE.Group();
+      const b = new THREE.Box3().setFromObject(m), size = b.getSize(new THREE.Vector3()), q = f.at(mid, inside * (t / 2 - (wanted[2] ?? 0.055))), g = new THREE.Group();
       m.position.set(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, 0); g.add(m);
       g.scale.set((s1 - s0) / size.x, (z1 - z0) / size.y, 1); g.position.set(q[0], (z0 + z1) / 2, q[1]); g.rotation.y = Math.atan2(f.nx * inside, f.ny * inside);
       detailed.push(g); return;
@@ -253,6 +254,8 @@ export function buildFloor(data, models = {}) {
       const glass = wood ? 'glass' : 'frosted';
       B.upright(glass, p(a, back), p(b, back), z0 + fw, z1 - fw); B.upright(glass, p(b, back), p(a, back), z0 + fw, z1 - fw);
     }
+    // The panes are frosted: they let daylight through, but no sharp patch of sun
+    if (style === 'slit') beam('shade', s0, s1, 0.01, z0, z1, back);
     if (style !== 'slit') {
       const rows = Math.max(2, Math.round((z1 - z0) / 0.14)), off = inside * t * 0.2;
       for (let i = 1; i < rows; i++) { const z = z0 + ((z1 - z0) * i) / rows; beam('steel', s0, s1, 0.016, z - 0.008, z + 0.008, off); }
@@ -322,6 +325,7 @@ export function buildFloor(data, models = {}) {
   for (const b of data.slabs || []) B.slab(b.color ? 'wall' : b.mat, b.outline.map(([x, z]) => [x, Z + z]), b.y, b.d, { turn: b.turn, colors: b.color ? rgb(b.color) : undefined });
   for (const [list, draw] of [[data.niches, wallNiche], [data.panelBoxes, panelBox]]) for (const q of list || []) draw(B, { ...q, at: [q.at[0], q.at[1], Z + q.at[2]] });
   for (const c of data.carved || []) carvedDoors(B, { ...c, at: [c.at[0], c.at[1], Z + c.at[2]] });
+  for (const c of data.screens || []) carvedScreen(B, { ...c, at: [c.at[0], c.at[1], Z + c.at[2]] });
   // Round vent holes high on the walls: open and dark, or closed with a pale cap
   for (const v of data.vents || []) { const q = (d) => [v.at[0] + v.n[0] * d, v.at[1] + v.n[1] * d, Z + v.at[2]]; if (v.cap) B.rod('white', q(0), q(0.005), 0.027, { n: 18 }); else { B.rod('white', q(0), q(0.0012), 0.0275, { n: 18 }); B.rod('doorDark', q(0.0008), q(0.0018), 0.0245, { n: 18 }); } }
   // Switch and socket plates. They are only shown, not clickable, in this version.
@@ -358,15 +362,27 @@ export function buildFloor(data, models = {}) {
     const run = ax === 'x' ? s.w : s.d, step = run / n;
     for (let i = 0; i < n; i++) {
       const top = z0 + s.rise * (i + 1), at = sg > 0 ? i * step : run - (i + 1) * step, under = Math.max(z0 - 0.0, top - s.rise - (s.under ?? (n > 1 ? 0.13 : 0.12)));   // s.under: slab thickness below each step
-      const [x, y, w, d] = ax === 'x' ? [s.x + at, s.y, step, s.d] : [s.x, s.y + at, s.w, step];
+      // s.wider: steps up to `to` reach further out on the lower side, past the wall that begins there
+      const more = s.wider && s.x + at < s.wider.to ? s.wider.by : 0, whole = more && s.x + at + step <= s.wider.to + 0.01;
+      const [x, y, w, d] = ax === 'x' ? [s.x + at, s.y - (whole ? more : 0), step, s.d + (whole ? more : 0)] : [s.x, s.y + at, s.w, step];
       // Riser in the stair finish, dark side band, white plaster underneath
       const front = ax === 'x' ? (sg > 0 ? 'l' : 'r') : sg > 0 ? 'u' : 'd', h = top - under - 0.0225, sides = ax === 'x' ? 'ud' : 'lr', back = { l: 'r', r: 'l', u: 'd', d: 'u' }[front];
       const only = (k) => [...'udlrtb'].filter((q) => !k.includes(q)).join('');
       B.box(riser, x, y, under, w, d, h, { skip: only(front) }); B.box(s.sideMat || 'black', x, y, under, w, d, h, { skip: only(sides) });
       B.box('wall', x, y, under, w, d, h, { skip: only('b' + back), colors: rgb('#e9e5dd') });
-      // Stepped border on the walls beside the flight: 'a' is the side with the lower coordinate, 'b' the other
-      for (const sd of s.skirt || '') { if (s.skirtFrom && s.skirtFrom[sd] > (ax === 'x' ? x + w / 2 : y + d / 2)) continue; const q = 0.012, hi = s.rise + (s.skirtTrim === sd && i === n - 1 ? 0 : 0.1), bm = s.skirtMat || 'black'; if (ax === 'x') B.box(bm, x + 0.001, sd === 'a' ? y : y + d - q, top - s.rise + 0.01, w - 0.002, q, hi - 0.01); else B.box(bm, sd === 'a' ? x : x + w - q, y + 0.001, top - s.rise + 0.01, q, d - 0.002, hi - 0.01); }
+      // Stepped border on the walls beside the flight: 'a' is the side with the lower coordinate, 'b' the other. It stands a little
+      // ahead of each riser, so the tread edge ends against it. skirtFrom: where the wall begins. skirtWrap: runs on around a corner.
+      for (const sd of s.skirt || '') {
+        const lead = 0.05, q = 0.014, lim = s.skirtFrom?.[sd], c0 = ax === 'x' ? x : y, c1 = c0 + step, last = i === n - 1, more = last ? s.skirtWrap?.[sd] || 0 : -lead;
+        let lo = sg > 0 ? c0 - lead : c0 - more, up = sg > 0 ? c1 + more : c1 + lead;
+        if (lim != null) { if (sg > 0) lo = Math.max(lo, lim); else up = Math.min(up, lim); }
+        if (up - lo < 0.01) continue;
+        const hi = s.rise + (s.skirtTrim === sd && last ? 0 : 0.1), bm = s.skirtMat || 'black';
+        if (ax === 'x') B.box(bm, lo, sd === 'a' ? s.y : s.y + s.d - q, top - s.rise, up - lo, q, hi, { skip: 'b' }); else B.box(bm, sd === 'a' ? x : x + w - q, lo, top - s.rise, q, up - lo, hi, { skip: 'b' });
+      }
       const nose = 0.02, X = ax === 'x' ? x - (sg > 0 ? nose : 0) : x, Y = ax === 'y' ? y - (sg > 0 ? nose : 0) : y;
+      // The step where the wall begins is cut around its corner
+      if (more && !whole) { const cut = s.wider.to - x; B.box(riser, x, y - more, under, cut, more, h, { skip: only(front) }); B.box(s.sideMat || 'black', x, y - more, under, cut, more, h, { skip: only('u') }); B.box(mat, X, Y - more, top - 0.022, cut + nose, more, 0.022, { skip: 'd' }); }
       B.box(mat, X, Y, top - 0.022, w + (ax === 'x' ? nose : 0), d + (ax === 'y' ? nose : 0), 0.022);
     }
     surfaces.push({ poly: [[s.x, s.y], [s.x + s.w, s.y], [s.x + s.w, s.y + s.d], [s.x, s.y + s.d]], floor: data.id, stair: !s.room, room: rooms.find((r) => r.id === s.room),
@@ -390,21 +406,23 @@ export function buildFloor(data, models = {}) {
   // Light only lands on a floor that is really there, not over a stairwell.
   const onFloor = (x, y, r) => !voids.some((v) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => inPoly(x + a, y + b, v)));
   const wallBy = wallAt;
-  const wallGlow = (hit, z, w, h, c, k) => {
+  const wallGlow = (hit, z, w, h, c, k, top = Infinity) => {
     const L = hit.f.L, home = roomAt(...hit.f.at(hit.s, hit.side * (hit.t / 2 + 0.1)));
     // Spread past a wall joint only while it is still the same room.
     const reach = (from, dir, most) => { let d = 0; while (d < most && home && roomAt(...hit.f.at(from + dir * (d + 0.06), hit.side * (hit.t / 2 + 0.1))) === home) d += 0.05; return Math.min(d, most); };
     const a0 = hit.s - w / 2, b0 = hit.s + w / 2, s0 = a0 >= 0 ? a0 : -reach(0, -1, -a0), s1 = b0 <= L ? b0 : L + reach(L, 1, b0 - L), off = hit.side * (hit.t / 2 + 0.016), u = (s) => (s - (hit.s - w / 2)) / w, q = rgb(c, k);
     if (s1 <= s0) return;
     const a = [...hit.f.at(s0, off)], b = [...hit.f.at(s1, off)];
-    B.quad('glowRound', [...a, z - h / 2], [...b, z - h / 2], [...b, z + h / 2], [...a, z + h / 2], { uv: [[u(s0), 0], [u(s1), 0], [u(s1), 1], [u(s0), 1]], colors: [q, q, q, q] });
+    const zt = Math.min(z + h / 2, top), v = (zt - z + h / 2) / h;   // top: keeps the light below a low ceiling
+    B.quad('glowRound', [...a, z - h / 2], [...b, z - h / 2], [...b, zt], [...a, zt], { uv: [[u(s0), 0], [u(s1), 0], [u(s1), v], [u(s0), v]], colors: [q, q, q, q] });
   };
 
   for (const l of data.lights || []) {
     const z = Z + l.z, c = tone(l.tone), lamp = l.tone === 'cool' ? 'lampCool' : 'lampWarm', lit = l.on !== false;
     if (l.kind === 'downlight' || l.kind === 'spot') {
-      const r = l.kind === 'spot' ? 0.035 : 0.065, poly = Array.from({ length: 12 }, (_, i) => [l.x + r * Math.cos((i * Math.PI) / 6), l.y + r * Math.sin((i * Math.PI) / 6)]);
+      const r = l.r || (l.kind === 'spot' ? 0.035 : 0.065), poly = Array.from({ length: 12 }, (_, i) => [l.x + r * Math.cos((i * Math.PI) / 6), l.y + r * Math.sin((i * Math.PI) / 6)]);
       B.flat(lit ? lamp : 'white', poly, z - 0.008, false);
+      if (l.trim) B.flat('white', poly.map(([x, y]) => [l.x + (x - l.x) * 1.35, l.y + (y - l.y) * 1.35]), z - 0.004, false);   // white ring around the lamp
       if (!lit) continue;
       glowFlat(l.x, l.y, z - 0.012, r * 4, c, 0.4);
       const hit = l.kind === 'downlight' && wallBy(l.x, l.y, z - 0.3, 0.6);
@@ -417,7 +435,7 @@ export function buildFloor(data, models = {}) {
         const f = hit.f, sd = hit.side, bar = l.kind === 'bar';
         tubeLight(B, { O: [...f.at(hit.s, sd * (hit.t / 2)), z], D: [f.dx, f.dy, 0], N: [f.nx * sd, f.ny * sd, 0], U: [0, 0, 1], len, size: bar ? 0.85 : 1, lit, warm: l.tone !== 'cool', body: l.body !== false, base: l.base || 0, box: bar ? null : l.box || (len < 0.9 ? 'square' : 'round') });
         // Wide soft light on the wall, and a brighter band close to the tube
-        if (lit) { wallGlow(hit, z, len * 2.1, 1.3, c, 0.18); wallGlow(hit, z, len * 1.3, bar ? 0.2 : 0.42, c, bar ? 0.26 : 0.42); }
+        if (lit) { wallGlow(hit, z, len * 2.1, 1.3, c, 0.18, l.glowTop && Z + l.glowTop); wallGlow(hit, z, len * 1.3, bar ? 0.2 : 0.42, c, bar ? 0.26 : 0.42); }
       } else {
         const d = l.axis === 'y' ? [0, 1, 0] : [1, 0, 0];
         tubeLight(B, { O: [l.x, l.y, z + 0.018], D: d, N: [0, 0, -1], U: [d[1], d[0], 0], len, lit, warm: l.tone !== 'cool' });

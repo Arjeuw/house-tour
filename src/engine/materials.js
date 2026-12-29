@@ -62,7 +62,10 @@ const defs = {
   wall: { s: 'plaster', px: [256, 256], size: [0.9, 0.9], relief: 0.15, vc: true },
   tile: { s: 'tile', px: [768, 512], size: [1.8, 1.2], relief: 1, color: '#fdf8f0' },
   marble: { s: 'marble', px: [768, 384], size: [1.67, 0.83], relief: 1, alongY: true },
-  marbleWall: { s: 'marbleWall', px: [384, 384], size: [1.6, 1.6], relief: 0.5 },
+  // Kitchen marble. The pattern starts at the counter, 0.86 m up, so one repeat is that high.
+  marbleWall: { s: 'marbleWall', px: [1024, 368], size: [2.4, 0.86], relief: 0.5 },
+  marbleHob: { s: 'marbleHob', px: [1024, 368], size: [2.4, 0.86], relief: 0.5 },
+  marbleSink: { s: 'marbleSink', px: [1488, 368], size: [3.5, 0.86], relief: 0.5 },
   wetFloor: { s: 'wetFloor', px: [256, 256], size: [1, 1], relief: 1.4 },
   goldMarble: { s: 'goldMarble', px: [256, 256], size: [0.4, 0.4], relief: 0.5 },
   bathMarble: { s: 'bathMarble', px: [512, 256], size: [1.2, 0.6], relief: 1 },
@@ -129,6 +132,8 @@ export function material(name) {
     m = lampGlowMaterial();
   } else if (name === 'glowCove') {
     m = coveFadeMaterial();
+  } else if (name === 'shade') {
+    m = new THREE.MeshStandardMaterial({ colorWrite: false, depthWrite: false });   // cannot be seen, only stops the sun
   } else if (name === 'net') {
     m = new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, draw.net), transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   } else if (name === 'lattice' || name === 'latticeBlack') {
@@ -176,7 +181,7 @@ const metalBall = () => (ball ??= (() => {
 })());
 
 export function plain(m) {
-  if (!m.isMeshStandardMaterial) return m;
+  if (!m.isMeshStandardMaterial || m.name === 'shade') return m;
   if (!plainCopies.has(m) && m.metalness >= 0.6 && !m.transparent) plainCopies.set(m, new THREE.MeshMatcapMaterial({ name: m.name, color: m.color, matcap: metalBall(), map: m.map, side: m.side }));
   if (!plainCopies.has(m)) {
     const l = new THREE.MeshLambertMaterial({ name: m.name, color: m.color, map: m.map, alphaMap: m.alphaMap, alphaTest: m.alphaTest, transparent: m.transparent, opacity: m.opacity, side: m.side, vertexColors: m.vertexColors, depthWrite: m.depthWrite });

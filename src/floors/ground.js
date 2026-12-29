@@ -4,7 +4,7 @@ const CREAM = '#dcd5c9', GREY = '#d3cec4', OLIVE = '#716850', LEAF = '#c8d0b0', 
 const STEP = 3.76 / 15, slope = (x) => 0.1 + 0.655 * x;   // stair tread, and the line above the cupboards under the stairs
 const disc = (x, z, r, n = 16) => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i * 2 * Math.PI) / n), z + r * Math.sin((i * 2 * Math.PI) / n)]);
 // Door with a mitred frame around a set-back panel. pts runs counter-clockwise as [x, z] and must not bend inwards.
-function framedDoor(pts, { y = 4.058, t = 0.036, frame = 0.062, mat = 'honey' } = {}) {
+function framedDoor(pts, { y = 3.988, t = 0.036, frame = 0.062, mat = 'honey' } = {}) {
   const n = pts.length, inset = (k) => {
     const L = pts.map((p, i) => { const q = pts[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]), dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l; return { p: [p[0] - dz * k, p[1] + dx * k], d: [dx, dz] }; });
     return L.map((b, i) => { const a = L[(i + n - 1) % n], c = a.d[0] * b.d[1] - a.d[1] * b.d[0], s = ((b.p[0] - a.p[0]) * b.d[1] - (b.p[1] - a.p[1]) * b.d[0]) / c; return [a.p[0] + a.d[0] * s, a.p[1] + a.d[1] * s]; });
@@ -13,6 +13,7 @@ function framedDoor(pts, { y = 4.058, t = 0.036, frame = 0.062, mat = 'honey' } 
   pts.forEach((p, i) => { const j = (i + 1) % n, q = pts[j]; out.push({ outline: [p, q, I[j], I[i]], y, d: t * 0.6, mat, turn: Math.abs(q[0] - p[0]) > 0.02 }); });
   return out;
 }
+const SIDE = '#e4dfd4';   // the wall beside the stairs, one colour from the steps up to the granite edge
 const W = { reveal: '#eceae5' };
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 
@@ -41,7 +42,7 @@ export default {
     { id: 'kitchen', name: 'Kitchen', poly: rect(-3.5, 0, -0.15, 2.4), ceiling: 3.05, ceilingColor: '#e3e2df', floor: 'tile', photos: ['Hall1/hall1 kichen area', 'Hall1/hall1 kichen area/Kichen sink', 'Hall1/hall1 kichen area/Kichen cabinet', 'Hall1/hall1 kichen area/3-burner build-in glass gas hob', 'Hall1/hall1 kichen area/Wall-mounted kitchen chimney'] },
     { id: 'work', name: 'Work area', poly: rect(-5.05, 0, -3.65, 2.7), floor: 'plankTile', photos: ['Hall1/Work area'] },
     { id: 'room1', name: 'Bedroom 1', lamp: [6.9, 2.45, 2.28], poly: [[4.5, 1.42], [7.55, 1.42], [8, 2.1], [8, 5], [5, 5], [5, 2.58], [4.5, 2.58]], ceiling: 3.05, ceilingColor: '#eceae0', floor: 'tile', photos: ['Room1'] },
-    { id: 'bath1', name: 'Bathroom 1', poly: rect(3.5, 2.58, 4.85, 5), ceiling: 3.05, ceilingColor: '#cbccca', lamp: [4.1, 3.35, 1.72], floor: 'darkTile', wallTile: { mat: 'bathMarble', h: 2.1 }, dado: { mat: 'darkTile', h: 0.6 }, photos: ['Room1/Bathroom1'] },
+    { id: 'bath1', name: 'Bathroom 1', poly: rect(3.5, 2.58, 4.85, 5), ceiling: 3.05, ceilingStyle: 'open', lamp: [4.1, 3.35, 1.72], floor: 'darkTile', wallTile: { mat: 'bathMarble', h: 2.1 }, dado: { mat: 'darkTile', h: 0.6 }, photos: ['Room1/Bathroom1'] },
     { id: 'entryrecess', name: 'Hall', poly: rect(4.35, 0.04, 4.6, 1.28), floor: 'tile', photos: ['Hall1'] },
   ],
   walls: [
@@ -59,10 +60,13 @@ export default {
     { a: [-3.5, 2.475], b: [-0.15, 2.475], t: 0.15, left: CREAM, right: GREY, openings: [{ kind: 'gap', at: 0.69, w: 2.02, z0: 0, h: 2.93 }] },
     { a: [-0.075, 0], b: [-0.075, 2.55], t: 0.15, left: CREAM, right: CREAM, endB: GREY, openings: [0.45, 1.63].map((at) => ({ kind: 'gap', at, w: 0.38, z0: 1.265, h: 0.8 })) },   // two niches, see niches below
     // Beams that carry on from the wall end: between hall and dining, and from there along the stairs
-    { a: [-0.075, 2.55], b: [-0.075, 5], t: 0.15, z0: 2.93, h: 0.12, left: CREAM, right: GREY }, { a: [0, 4.025], b: [3.35, 4.025], t: 0.15, z0: 2.93, h: 0.12, left: CREAM, right: CREAM },
+    { a: [-0.075, 2.55], b: [-0.075, 4.1], t: 0.15, z0: 2.93, h: 0.12, left: CREAM, right: GREY }, { a: [0, 4.025], b: [3.35, 4.025], t: 0.15, z0: 2.93, h: 0.12, left: CREAM, right: SIDE },
+    // Over the stairs the green wall of the floor above comes down to the lower edge of the beam, see stairs1 (4)
+    { a: [-0.075, 4.1], b: [-0.075, 5], t: 0.15, z0: 2.93, h: 0.374, left: '#dedfc8', right: GREY },
     // Main door recess and wall
     { a: [4.7, -0.2], b: [4.7, 1.42], t: 0.2, left: '#4d5140', right: CREAM, openings: [{ kind: 'door', at: 0.215, w: 1.25, z0: 0, h: 2.1, style: 'teakDouble', swing: 'right', angle: 86, open: true }] },
-    { a: [4.475, 1.28], b: [4.475, 1.42], t: 0.25, left: CREAM, right: CREAM },
+    // Loft over the main door, in one plane with the wall beside it
+    { a: [4.475, 0], b: [4.475, 1.28], t: 0.25, z0: 2.104, h: 0.946, left: CREAM, right: CREAM }, { a: [4.475, 1.28], b: [4.475, 1.42], t: 0.25, left: CREAM, right: CREAM },
     { a: [4.425, 1.42], b: [4.425, 2.505], t: 0.15, left: LEAF, right: CREAM, openings: [{ kind: 'door', at: 0.09, w: 0.9, z0: 0, h: 2.1, style: 'white', hinge: 'a', swing: 'left', angle: 88, threshold: { kind: 'floor', joint: 'out' } }] },
     { a: [4.36, 1.4], b: [4.6, 1.4], t: 0.04, left: CREAM, right: LEAF },
     { a: [3.35, 2.505], b: [4.425, 2.505], t: 0.15, left: CREAM, right: BATH },
@@ -70,10 +74,10 @@ export default {
     { a: [3.425, 2.43], b: [3.425, 3.0], t: 0.15, left: BATH, right: CREAM },
     // Under the short flight this wall stops below the steps, and a thin face closes the hall side. See stairs1 (3).
     { a: [3.436, 3.0], b: [3.436, 3.35], t: 0.128, h: 2.79, left: BATH, right: CREAM }, { a: [3.436, 3.35], b: [3.436, 4.1], t: 0.128, h: 2.34, left: BATH, right: CREAM },
-    { a: [3.355, 3.0], b: [3.355, 4.1], t: 0.01, left: '#e4dfd4', right: CREAM },
+    { a: [3.355, 3.0], b: [3.355, 4.1], t: 0.01, left: SIDE, right: SIDE },
     { a: [3.425, 4.1], b: [3.425, 5], t: 0.15, h: 2.34, left: BATH, right: '#4a443c' },
     // TV wall, stairs behind it
-    { a: [1.14, 4.02], b: [3.35, 4.02], t: 0.14, h: 2.62, left: '#efece6', right: '#e3ddd1' },
+    { a: [1.14, 4.025], b: [3.35, 4.025], t: 0.15, h: 2.584, left: '#efece6', right: SIDE },
     // Bedroom 1
     { a: [4.6, 1.32], b: [7.58, 1.32], t: 0.2, left: CLAD, leftMat: 'cladding', right: LEAF },
     { a: [7.58, 1.32], b: [8.1, 2.1], t: 0.2, left: CLAD, leftMat: 'cladding', right: GREEN },
@@ -103,7 +107,8 @@ export default {
     { poly: [[5, 3.69], [8, 3.69], [8, 5], [5, 5]], z: 2.9, top: 3.05, color: '#e4e4d2' },
     // Bedroom 1: green square around the fan, up to the lower ceiling, with the shade of its edge. See room1 (2) and (5).
     { poly: rect(6.1, 2.73, 6.84, 3.69), z: 3.046, color: '#b4bd9b' }, { poly: rect(6.1, 2.73, 6.84, 2.775), z: 3.043, color: '#9da686' }, { poly: rect(6.1, 2.775, 6.125, 3.69), z: 3.043, color: '#a6af8f' }, { poly: rect(6.815, 2.775, 6.84, 3.69), z: 3.043, color: '#a6af8f' },
-    { poly: rect(3.5, 4.1, 4.85, 5), z: 2.3, color: '#dcd1c3' },
+    // Bathroom 1 has its full height only beside the door. The rest lies below the short flight, see faces.
+    { poly: rect(3.5, 2.58, 4.85, 3.0), z: 3.05, color: '#cbccca' }, { poly: rect(3.5, 4.1, 4.85, 5), z: 2.3, color: '#dcd1c3' },
     { poly: rect(-5.05, 0, -4.5, 2.7), z: 2.25, color: '#c4bdb4', top: 3.2 }, { poly: rect(-4.5, 0, -3.65, 2.7), z: 3.05, color: '#efe6da' },
     { poly: rect(4.35, 0, 4.6, 1.385), z: 2.103, color: CREAM },
   ],
@@ -123,14 +128,14 @@ export default {
     { pts: [[7.72, 2.2], [7.33, 1.75], [5.76, 1.67], [5.3, 2.07], [5.27, 3.28], [5.8, 3.3], [5.82, 2.44], [7.11, 2.48], [7.12, 3.34], [7.68, 3.35]], closed: true, z: 3.05, tone: 'warm', width: 0.22 },
   ],
   stairs: [
-    { x: -0.41, y: 4.1, w: 3.76, d: 0.9, dir: '+x', z0: 0, risers: 15, rise: 0.165, mat: 'granite', skirt: 'ab', skirtFrom: { a: 1.14 } },
+    { x: -0.41, y: 4.1, w: 3.76, d: 0.9, dir: '+x', z0: 0, risers: 15, rise: 0.165, mat: 'granite', skirt: 'ab', skirtFrom: { a: 1.137 }, skirtWrap: { a: 0.024 }, wider: { to: 1.137, by: 0.07 } },
     { x: 3.35, y: 4.1, w: 0.9, d: 0.9, dir: '+x', z0: 2.31, risers: 1, rise: 0.165, mat: 'granite' },
-    { x: 3.36, y: 3.0, w: 0.89, d: 1.1, dir: '-y', z0: 2.475, risers: 5, rise: 0.165, mat: 'granite', under: 0, skirt: 'ab', skirtTrim: 'a' },
+    { x: 3.36, y: 3.0, w: 0.89, d: 1.1, dir: '-y', z0: 2.475, risers: 5, rise: 0.165, mat: 'granite', under: 0, skirt: 'ab', skirtFrom: { a: 4.1 }, skirtTrim: 'a' },
   ],
-  // Heights follow the line of the step edges. Bars and panels are read off hall1 (10).
-  railings: [{ pts: [[-0.44, 4.12, 0.1455], [1.14, 4.12, 1.185]], h: 0.965, foot: 0.075, posts: [[-0.478, 4.12, 0]], postTop: 1.22, layout: { bars: [0.112, 0.243, 0.592, 0.723, 0.88, 1.024, 1.39, 1.56], panels: [[0.243, 0.592], [1.024, 1.39]], legs: [[0.76, -0.15]] } }],
+  // It stands beside the lower steps, in line with the end of the TV wall, and runs into that wall. See stairs1 (1) and (5).
+  // Heights follow the line of the step edges. Bars and panels are read off hall1 (2) and hall1 (10).
+  railings: [{ pts: [[-0.49, 4.002, 0.1126], [1.14, 4.002, 1.185]], h: 0.965, foot: 0.075, posts: [[-0.53, 4.002, 0]], postTop: 1.22, layout: { bars: [0.14, 0.29, 0.66, 0.805, 0.95, 1.095, 1.4, 1.525], panels: [[0.29, 0.66], [1.095, 1.4]], legs: [[0.805, -0.24, 0.029]] } }],
   panels: [
-    { a: [1.14, 4.0], b: [3.35, 4.0], z0: 2.62, h: 0.4, kind: 'lattice', repeat: 0.4 },
     { a: [-3.489, 3.232], b: [-3.489, 2.552], z0: 1.297, h: 0.47, kind: 'mirror' },
     { a: [3.51, 3.05], b: [3.51, 2.63], z0: 1.34, h: 0.455, kind: 'mirror' },
     // Bedroom 1: tall mirror between the window and the cupboard. See room1 (6) and room1 (7).
@@ -150,28 +155,30 @@ export default {
   ],
   // Three carved doors of the loft, flat on the wall above the recess of the main door
   carved: [{ at: [4.35, 0.008, 2.212], r: [0, 1], n: [-1, 0], w: 1.365, h: 0.712 }],
+  // Carved teak screen between the TV unit and the beam
+  screens: [{ at: [3.35, 3.95, 2.586], r: [-1, 0], n: [0, -1], w: 2.21, h: 0.344 }],
   slabs: [
     // Bedroom 1 mirror: dark glass edge on a thin backing board, six round studs, and the two screws in the ledge
     ...[[5.6862, 5.6879, 0.8885], [5.9781, 5.9798, 0.8885], [5.6862, 5.9798, 2.1001]].map(([x0, x1, z]) => ({ outline: [[x0, z], [x1, z], [x1, 2.1018], [x0, 2.1018]], y: 4.9852, d: 0.0063, mat: 'doorDark' })), { outline: [[5.6885, 0.8885], [5.9775, 0.8885], [5.9775, 2.0995], [5.6885, 2.0995]], y: 4.9915, d: 0.0085, mat: 'honey' }, ...[5.737, 5.934].flatMap((x) => [0.944, 1.496, 2.045].map((z) => ({ outline: disc(x, z, 0.0063, 12), y: 4.9775, d: 0.008, mat: 'satin' }))), ...[5.67, 5.965].map((x) => ({ outline: disc(x, 0.857, 0.0028, 8), y: 4.9774, d: 0.001, mat: 'satin' })),
-    ...[1.438, 3.082].flatMap((x) => [0.2665, 0.4755].map((z) => ({ outline: disc(x, z, 0.018), y: 3.528, d: 0.022, mat: 'honey' }))),
+    ...[1.5435, 3.0905].flatMap((x) => [0.335, 0.528].map((z) => ({ outline: disc(x, z, 0.018), y: 3.528, d: 0.022, mat: 'honey' }))),
     // Under the stairs: black stepped side, then three framed teak doors below one sloping line
-    { outline: [[-0.41, 0.1], ...[0, 1, 2, 3, 4, 5].flatMap((i) => [[-0.41 + i * STEP, 0.165 * (i + 1) - 0.024], [-0.41 + (i + 1) * STEP, 0.165 * (i + 1) - 0.024]]), [-0.41 + 6 * STEP, 1.131], [1.14, 1.131], [1.14, 0.1]], y: 4.095, d: 0.005, mat: 'black' },
+    { outline: [[-0.41, 0.1], ...[0, 1, 2, 3, 4, 5].flatMap((i) => [[-0.41 + i * STEP, 0.165 * (i + 1) - 0.024], [-0.41 + (i + 1) * STEP, 0.165 * (i + 1) - 0.024]]), [-0.41 + 6 * STEP, 1.131], [1.14, 1.131], [1.14, 0.1]], y: 4.025, d: 0.005, mat: 'black' },
     ...framedDoor([[0.843, 0.1], [1.138, 0.1], [1.138, slope(1.138)], [0.843, slope(0.843)]]), ...framedDoor([[0.483, 0.1], [0.837, 0.1], [0.837, slope(0.837)], [0.483, slope(0.483)]]), ...framedDoor([[0.02, 0.1], [0.477, 0.1], [0.477, slope(0.477)]]),
-    ...[[0.873, 0.56], [0.807, 0.56]].map(([x, z]) => ({ outline: disc(x, z, 0.0155), y: 4.03, d: 0.03, mat: 'loftTeak' })),
+    ...[[0.873, 0.56], [0.807, 0.56]].map(([x, z]) => ({ outline: disc(x, z, 0.0155), y: 3.96, d: 0.03, mat: 'loftTeak' })),
   ],
   boxes: [
-    // Loft over the main door
-    { x: 4.35, y: 0, z: 2.104, w: 0.25, d: 1.385, h: 0.946, color: CREAM },
-    // TV unit
-    { x: 1.136, y: 3.78, z: 0, w: 0.204, d: 0.276, h: 2.62, color: '#efece6', solid: true }, { x: 1.131, y: 3.774, z: 0, w: 0.214, d: 0.284, h: 0.1, mat: 'tile' }, { x: 1.14, y: 3.78, z: 2.47, w: 2.21, d: 0.17, h: 0.15, color: '#efece6' },
-    { x: 2.3, y: 3.935, z: 0.1, w: 1.05, d: 0.015, h: 2.37, mat: 'slats' }, { x: 1.3, y: 3.76, z: 2.07, w: 2.05, d: 0.18, h: 0.045, mat: 'walnutH' },
-    { x: 1.48, y: 3.86, z: 0.78, w: 1.65, d: 0.07, h: 1.0, mat: 'walnutH' },
-    // The console hangs clear of the floor: white frame, walnut top, two drawers with round knobs on each side
-    { x: 1.17, y: 3.55, z: 0.602, w: 2.18, d: 0.385, h: 0.008, mat: 'walnutH' }, { x: 1.17, y: 3.545, z: 0.58, w: 2.18, d: 0.39, h: 0.022, mat: 'white', solid: true }, { x: 1.17, y: 3.545, z: 0.14, w: 2.18, d: 0.39, h: 0.022, mat: 'white' },
-    ...[1.17, 1.684, 2.814, 3.328].map((x) => ({ x, y: 3.545, z: 0.162, w: 0.022, d: 0.39, h: 0.418, mat: 'white' })), { x: 1.706, y: 3.915, z: 0.162, w: 1.108, d: 0.02, h: 0.418, mat: 'white' },
-    ...[1.194, 2.838].flatMap((x) => [0.164, 0.373].map((z) => ({ x, y: 3.55, z, w: 0.488, d: 0.3, h: 0.205, mat: 'walnut' }))), ...[1.192, 2.836].map((x) => ({ x, y: 3.556, z: 0.162, w: 0.492, d: 0.02, h: 0.418, mat: 'black' })),
+    // Solid pier between the carved screen and the corner of the stairs, up to the granite. It also closes the joints of that corner. See stairs1 (3) and (4)
+    { x: 3.2, y: 4.002, z: 2.4, w: 0.1606, d: 0.0986, h: 0.899, color: SIDE },
+    // TV unit. Sizes solved from hall1 (2) and hall1 (10) together: slim wall end, low band above, deep recess
+    { x: 1.136, y: 3.84, z: 0, w: 0.139, d: 0.258, h: 2.584, color: '#efece6', solid: true }, { x: 1.135, y: 3.839, z: 2.584, w: 2.215, d: 0.262, h: 0.002, color: '#e6e1d7' }, { x: 1.131, y: 3.834, z: 0, w: 0.149, d: 0.19, h: 0.097, mat: 'tile' }, { x: 1.275, y: 3.84, z: 2.463, w: 2.075, d: 0.11, h: 0.121, color: '#efece6' },
+    { x: 2.271, y: 3.935, z: 0.097, w: 1.079, d: 0.015, h: 2.366, mat: 'slats' }, { x: 1.27, y: 3.755, z: 2.114, w: 2.08, d: 0.195, h: 0.041, mat: 'walnutH' },
+    { x: 1.5, y: 3.872, z: 0.785, w: 1.635, d: 0.063, h: 0.952, mat: 'walnutH' },
+    // The console hangs clear of the floor and ends in line with the inner side of the wall end: white frame, walnut top, two drawers with round knobs on each side
+    { x: 1.283, y: 3.55, z: 0.62, w: 2.067, d: 0.385, h: 0.008, mat: 'walnutH' }, { x: 1.283, y: 3.545, z: 0.602, w: 2.067, d: 0.39, h: 0.018, mat: 'white', solid: true }, { x: 1.283, y: 3.545, z: 0.206, w: 2.067, d: 0.39, h: 0.018, mat: 'white' },
+    ...[1.283, 1.784, 2.826, 3.332].map((x) => ({ x, y: 3.545, z: 0.224, w: 0.018, d: 0.39, h: 0.378, mat: 'white' })), { x: 1.802, y: 3.915, z: 0.224, w: 1.024, d: 0.02, h: 0.378, mat: 'white' },
+    ...[1.303, 2.846].flatMap((x) => [0.226, 0.414].map((z) => ({ x, y: 3.55, z, w: 0.479, d: 0.3, h: 0.1855, mat: 'walnut' }))), ...[1.301, 2.844].map((x) => ({ x, y: 3.556, z: 0.224, w: x < 2 ? 0.483 : 0.488, d: 0.02, h: 0.378, mat: 'black' })),
     // Tile skirting below the cupboards under the stairs
-    { x: -0.41, y: 4.06, z: 0, w: 0.42, d: 0.04, h: 0.1, mat: 'tile' }, { x: 0.01, y: 4.08, z: 0, w: 1.13, d: 0.02, h: 0.1, mat: 'tile' },
+    { x: -0.41, y: 3.99, z: 0, w: 0.42, d: 0.04, h: 0.1, mat: 'tile' }, { x: 0.01, y: 4.01, z: 0, w: 1.13, d: 0.02, h: 0.1, mat: 'tile' },
     // Lit shelf above the kitchen opening
     // Walnut board with its grain along it: as deep as the wall, with a front edge that stands out and laps over both sides, as in hall1 dinning area (8)
     { x: -2.81, y: 2.393, z: 2.2, w: 2.02, d: 0.16, h: 0.026, mat: 'walnutH' }, { x: -2.822, y: 2.5525, z: 2.2, w: 2.044, d: 0.022, h: 0.027, mat: 'walnutH' },
@@ -179,19 +186,19 @@ export default {
     // Hanging cube shelf between hall and dining: two on top, one below, with brown boards on the open sides
     ...hangingCubes(),
     // Kitchen: lower cabinets in an L, counter, sink, hob, wall cabinets, hood
-    { x: -3.5, y: 0.0, z: 0.1, w: 3.35, d: 0.56, h: 0.72, mat: 'wood', solid: true }, { x: -0.71, y: 0.56, z: 0.1, w: 0.56, d: 1.84, h: 0.72, mat: 'wood', solid: true },
-    { x: -3.5, y: 0, z: 0.82, w: 3.35, d: 0.6, h: 0.04, mat: 'granite' }, { x: -0.75, y: 0.6, z: 0.82, w: 0.6, d: 1.8, h: 0.04, mat: 'granite' },
+    // The counter has a hole for the sink, so the cabinet below it is lower, with only its front at full height
+    { x: -3.5, y: 0.0, z: 0.1, w: 0.8, d: 0.56, h: 0.53, mat: 'wood', solid: true }, { x: -3.5, y: 0.53, z: 0.63, w: 0.8, d: 0.03, h: 0.19, mat: 'wood', solid: true }, { x: -2.7, y: 0.0, z: 0.1, w: 2.55, d: 0.56, h: 0.72, mat: 'wood', solid: true }, { x: -0.71, y: 0.56, z: 0.1, w: 0.56, d: 1.84, h: 0.72, mat: 'wood', solid: true },
+    { x: -3.5, y: 0, z: 0.82, w: 0.065, d: 0.6, h: 0.04, mat: 'granite' }, { x: -3.435, y: 0, z: 0.82, w: 0.71, d: 0.055, h: 0.04, mat: 'granite' }, { x: -3.435, y: 0.495, z: 0.82, w: 0.71, d: 0.105, h: 0.04, mat: 'granite' }, { x: -2.725, y: 0, z: 0.82, w: 2.575, d: 0.6, h: 0.04, mat: 'granite' }, { x: -0.75, y: 0.6, z: 0.82, w: 0.6, d: 1.8, h: 0.04, mat: 'granite' },
     { x: -3.5, y: 0.555, z: 0.78, w: 2.78, d: 0.012, h: 0.035, mat: 'black' }, { x: -0.722, y: 0.6, z: 0.78, w: 0.012, d: 1.8, h: 0.035, mat: 'black' },
     ...[-3.02, -2.54, -2.07, -1.6, -1.35, -0.85].map((x) => ({ x, y: 0.558, z: 0.1, w: 0.006, d: 0.005, h: 0.7, mat: 'black' })),
     ...[0.42, 0.62].map((z) => ({ x: -1.34, y: 0.558, z, w: 0.48, d: 0.012, h: 0.03, mat: 'black' })),
     ...[1.0, 1.42, 1.9].map((y) => ({ x: -0.715, y, z: 0.1, w: 0.006, d: 0.006, h: 0.7, mat: 'black' })), ...[0.42, 0.62].map((z) => ({ x: -0.722, y: 1.02, z, w: 0.012, d: 0.38, h: 0.03, mat: 'black' })),
-    { x: -3.49, y: 0.0, z: 0.86, w: 0.88, d: 0.012, h: 0.62, mat: 'marbleWall' }, { x: -0.62, y: 0, z: 0.86, w: 0.47, d: 0.012, h: 0.62, mat: 'marbleWall' }, { x: -2.61, y: 0, z: 0.86, w: 2.0, d: 0.012, h: 0.14, mat: 'marbleWall' },
-    { x: -0.162, y: 0, z: 0.86, w: 0.012, d: 2.4, h: 0.66, mat: 'marbleWall' }, { x: -3.5, y: 0, z: 0.86, w: 0.012, d: 0.6, h: 0.62, mat: 'marbleWall' },
-    { x: -3.36, y: 0.1, z: 0.862, w: 0.75, d: 0.42, h: 0.008, mat: 'black' }, { x: -2.84, y: 0.09, z: 0.87, w: 0.025, d: 0.025, h: 0.36, mat: 'black' }, { x: -2.84, y: 0.09, z: 1.21, w: 0.025, d: 0.17, h: 0.025, mat: 'black' }, { x: -2.84, y: 0.24, z: 1.1, w: 0.03, d: 0.03, h: 0.12, mat: 'black' },
-    { x: -0.7, y: 0.95, z: 0.862, w: 0.48, d: 0.78, h: 0.012, mat: 'black' }, ...[[-0.42, 1.1], [-0.36, 1.34], [-0.42, 1.58]].map(([x, y]) => ({ x: x - 0.06, y: y - 0.06, z: 0.874, w: 0.12, d: 0.12, h: 0.025, mat: 'steel' })),
-    { x: -2.66, y: 0, z: 1.52, w: 2.51, d: 0.32, h: 0.66, mat: 'wood' }, { x: -3.5, y: 0, z: 2.18, w: 3.35, d: 0.34, h: 0.03, mat: 'darkwood' }, { x: -0.47, y: 0.32, z: 1.52, w: 0.32, d: 0.55, h: 0.66, mat: 'wood' }, { x: -0.47, y: 1.8, z: 1.52, w: 0.32, d: 0.56, h: 0.66, mat: 'wood' }, { x: -2.66, y: 0, z: 1.5, w: 2.51, d: 0.325, h: 0.025, mat: 'black' },
+    { x: -3.49, y: 0.0, z: 0.86, w: 0.88, d: 0.012, h: 0.62, mat: 'marbleSink' }, { x: -0.62, y: 0, z: 0.86, w: 0.47, d: 0.012, h: 0.62, mat: 'marbleSink' }, { x: -2.61, y: 0, z: 0.86, w: 2.0, d: 0.012, h: 0.14, mat: 'marbleSink' },
+    { x: -0.162, y: 0, z: 0.86, w: 0.012, d: 2.4, h: 0.66, mat: 'marbleHob' }, { x: -3.5, y: 0, z: 0.86, w: 0.012, d: 0.6, h: 0.62, mat: 'marbleWall' },
+    { x: -2.66, y: 0, z: 1.52, w: 2.51, d: 0.32, h: 0.66, mat: 'wood' }, { x: -3.5, y: 0, z: 2.18, w: 3.35, d: 0.34, h: 0.03, mat: 'darkwood' }, { x: -0.47, y: 0.32, z: 1.52, w: 0.32, d: 0.4, h: 0.66, mat: 'wood' }, { x: -0.47, y: 1.65, z: 1.52, w: 0.32, d: 0.74, h: 0.66, mat: 'wood' },
+    // Cap boards that stand over the cabinets on the chimney wall, their black lower edges, and the joint between the two doors
+    { x: -0.51, y: 0.34, z: 2.18, w: 0.36, d: 0.41, h: 0.03, mat: 'darkwood' }, { x: -0.51, y: 1.62, z: 2.18, w: 0.36, d: 0.78, h: 0.03, mat: 'darkwood' }, { x: -0.475, y: 0.325, z: 1.5, w: 0.325, d: 0.395, h: 0.02, mat: 'black' }, { x: -0.475, y: 1.65, z: 1.5, w: 0.325, d: 0.74, h: 0.02, mat: 'black' }, { x: -0.474, y: 2.018, z: 1.525, w: 0.004, d: 0.005, h: 0.655, mat: 'black' }, { x: -2.66, y: 0, z: 1.5, w: 2.51, d: 0.325, h: 0.02, mat: 'black' },
     ...[-2.32, -1.98, -1.64, -1.3, -0.96, -0.62].map((x) => ({ x, y: 0.321, z: 1.52, w: 0.005, d: 0.004, h: 0.66, mat: 'black' })),
-    { x: -0.4, y: 1.12, z: 1.62, w: 0.25, d: 0.42, h: 0.52, mat: 'black' }, { x: -0.62, y: 0.95, z: 1.56, w: 0.47, d: 0.76, h: 0.06, mat: 'black' }, { x: -0.36, y: 1.24, z: 2.14, w: 0.17, d: 0.17, h: 0.42, mat: 'steel' }, { x: -0.36, y: 1.24, z: 2.45, w: 0.21, d: 0.17, h: 0.17, mat: 'steel' },
     { x: -0.36, y: 1.95, z: 1.2, w: 0.2, d: 0.42, h: 0.035, mat: 'wood' },
     // The wash counter in the dining room is the item 'washCounter'
     // Work area counter
@@ -210,7 +217,7 @@ export default {
     { kind: 'Light1', x: 2.18, y: 0.02, z: 2.55, tone: 'warm', src: 'Hall1/hall1 (13).jpg' }, { kind: 'Light2', x: 1.71, y: 0.02, z: 2.13, tone: 'warm', src: 'Hall1/hall1 (13).jpg' },
     { kind: 'Light2', x: 0.02, y: 0.64, z: 2.158, tone: 'warm', src: 'Hall1/hall1 (8).jpg' }, { kind: 'Light2', x: 0.02, y: 1.82, z: 2.158, tone: 'warm', src: 'Hall1/hall1 (8).jpg' },
     { kind: 'tube', x: 0.04, y: 1.25, z: 2.48, tone: 'cool' },
-    { kind: 'spot', x: 1.72, y: 3.85, z: 2.47, tone: 'warm' }, { kind: 'spot', x: 2.92, y: 3.85, z: 2.47, tone: 'warm' }, ...[1.5, 2.3, 3.1].map((x) => ({ kind: 'spot', x, y: 3.82, z: 2.07, tone: 'warm' })),
+    ...[1.5975, 2.998].map((x) => ({ kind: 'spot', x, y: 3.893, z: 2.463, r: 0.031, trim: true, tone: 'warm' })), ...[1.47, 2.32, 3.148].map((x) => ({ kind: 'spot', x, y: 3.8, z: 2.114, r: 0.018, trim: true, tone: 'warm' })),
     { kind: 'spot', x: -0.075, y: 2.736, z: 2.168, tone: 'warm' }, { kind: 'spot', x: -0.075, y: 3.112, z: 2.536, tone: 'warm' },
     ...[[-1.77, 2.76], [-1.77, 4.8], [-3.28, 3.78], [-0.28, 3.78]].map(([x, y]) => ({ kind: 'downlight', x, y, z: 3.05, tone: 'warm' })),
     { kind: 'Light1', x: -1.79, y: 4.98, z: 2.62, tone: 'warm', src: 'Hall1 Dinning area (6).jpg' }, { kind: 'Light2', x: -1.57, y: 4.98, z: 2.13, tone: 'warm', src: 'Hall1 Dinning area (6).jpg' },
@@ -220,12 +227,14 @@ export default {
     { kind: 'tube', x: -3.69, y: 1.3, z: 2.62, tone: 'cool' },
     ...[[7.66, 1.85], [5.43, 1.71], [7.83, 3.53], [5.12, 3.45]].map(([x, y]) => ({ kind: 'downlight', x, y, z: 3.05, tone: 'cool' })), ...[[6.47, 2.64], [6.96, 3.04], [5.96, 3.04]].map(([x, y]) => ({ kind: 'spot', x, y, z: 3.05, tone: 'warm' })),
     { kind: 'Light3', x: 7.98, y: 3.3, z: 2.55, tone: 'cool', src: 'Room1/room1 (5).jpg' }, { kind: 'Light2', x: 7.98, y: 3.565, z: 2.1, tone: 'warm', src: 'Room1/room1 (5).jpg' }, { kind: 'tube', x: 6.1, y: 1.46, z: 2.47, tone: 'cool' },
-    { kind: 'tube', x: 3.54, y: 3.42, z: 2.42, tone: 'cool', len: 0.8 }, { kind: 'bar', x: 3.532, y: 2.855, z: 1.905, tone: 'cool', len: 0.34, body: false, base: 0.007 },
+    { kind: 'tube', x: 3.54, y: 3.42, z: 2.42, tone: 'cool', len: 0.8, glowTop: 2.46 }, { kind: 'bar', x: 3.532, y: 2.855, z: 1.905, tone: 'cool', len: 0.34, body: false, base: 0.007 },
   ],
   items: [
     { id: 'object1', x: 0.004, y: 0.24, z: 1.58, face: [1, 0] }, { id: 'object1', x: 0.004, y: 2.27, z: 1.58, face: [1, 0] },
     { id: 'cupboard', x: 5.005, y: 4.045, z: 0, face: [1, 0], options: { width: 0.7036, nicheWidth: 0.093 }, solid: [5, 3.29, 5.6, 5] },
     { id: 'washCounter', x: -3.5, y: 2.88, z: 0, face: [1, 0], solid: [-3.5, 2.55, -3.0, 3.21] },
+    // Kitchen, see models/kitchen.js. The window comes with its opening in the wall.
+    { id: 'kitchenSink', x: -3.08, y: 0, z: 0.86, face: [0, 1] }, { id: 'kitchenHob', x: -0.19, y: 1.19, z: 0.86, face: [-1, 0] }, { id: 'kitchenHood', x: -0.15, y: 1.19, z: 1.86, face: [-1, 0] },
     // Bathroom 1. face [1, 0] is on the x 3.5 wall, [-1, 0] on the x 4.85 wall, [0, -1] on the window wall
     { id: 'bathroomTowelRack', x: 4.847, y: 4.62, z: 1.65, face: [-1, 0] }, { id: 'bathroomToilet', x: 3.5, y: 4.5, z: 0, face: [1, 0], solid: [3.5, 4.32, 4.18, 4.68] },
     { id: 'bathroomMirror', x: 3.5, y: 2.84, z: 1.5675, face: [1, 0] }, { id: 'bathroomMirrorLight', x: 3.5, y: 2.855, z: 1.905, face: [1, 0] },

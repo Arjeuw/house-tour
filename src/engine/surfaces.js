@@ -68,6 +68,54 @@ class Surface {
 // Nested arches of flat-sawn timber: k = 0..1 darkness of the growth lines
 const cathedral = (u, v, warp, rings, arch) => ridge(v * rings + u * u * arch + warp);
 
+// ---------- veins of the kitchen marble, traced from the photos ----------
+// thin: [strength, x, y, x, y, ...]. band: feathered streaks, [strength, x, y, width, ...]. Metres from the left corner and from the counter up.
+const hobX = (x) => (x - 75) / 620, hobY = (y) => (440 - y) / 614, on = (fx, fy, k, n = 2) => ([a, ...q]) => [a, ...q.map((v, i) => (i % n === 0 ? fx(v) : i % n === 1 ? fy(v) : v / k))];
+const HOB = {
+  thin: [
+    [0.9, 530, 20, 525, 50, 512, 80, 530, 125, 525, 165, 490, 195, 455, 230, 400, 268, 340, 295, 285, 325, 250, 350, 185, 370], [0.35, 520, 112, 565, 107, 610, 95],
+    [0.8, 953, 65, 950, 90, 925, 85, 900, 100, 845, 110, 790, 135, 740, 145, 690, 170, 620, 195, 595, 230, 555, 270], [0.5, 950, 88, 962, 103, 975, 122],
+    [0.55, 530, 288, 470, 305, 430, 325, 410, 360, 370, 390, 335, 430, 312, 455], [0.7, 1312, 15, 1305, 48, 1290, 90, 1305, 130, 1295, 180, 1280, 225, 1240, 270, 1220, 310, 1210, 350, 1180, 375, 1135, 395, 1120, 425, 1100, 450],
+    [0.7, 435, 398, 500, 385, 528, 410, 540, 445], [0.75, 800, 198, 740, 225, 690, 250, 640, 280, 580, 290], [0.75, 75, 110, 120, 122, 160, 125, 195, 138], [0.4, 905, 178, 935, 184, 958, 182], [0.45, 1310, 395, 1325, 415, 1318, 440],
+  ].map(on(hobX, hobY)),
+  band: [
+    [1, 1150, 25, 16, 1110, 50, 22, 1060, 75, 20, 1010, 110, 18, 950, 135, 22, 900, 165, 36, 860, 200, 46, 815, 235, 50, 750, 265, 60, 690, 290, 75, 620, 330, 62, 560, 360, 46, 500, 385, 30, 435, 402, 12],
+    [0.9, 365, 25, 16, 340, 52, 25, 300, 90, 32, 250, 120, 40, 200, 150, 50, 140, 185, 50, 75, 225, 40], [0.6, 1580, 135, 45, 1555, 150, 40, 1500, 175, 34, 1450, 200, 20, 1415, 222, 6], [0.5, 1420, 322, 10, 1330, 360, 30, 1250, 375, 34, 1180, 400, 34, 1110, 430, 20],
+  ].map(on(hobX, hobY, 620, 3)),
+  joints: [1.258],
+};
+const leftX = (x) => (x - 560) / 1005, leftY = (y) => (700 - y) / 1005, lowX = (x) => 0.91 + (x - 60) / 742, lowY = (y) => (540 - y) / 742;
+const SINK = {
+  thin: [
+    ...[[0.85, 1062, 60, 1045, 90, 1020, 125, 985, 120, 960, 145, 900, 180, 860, 210, 790, 235, 720, 262, 630, 292], [0.6, 745, 65, 730, 95, 690, 140, 630, 190, 590, 225, 545, 255],
+      [0.85, 1335, 265, 1300, 305, 1240, 340, 1190, 345, 1120, 365, 1060, 380, 940, 383, 850, 392, 740, 402, 650, 415, 555, 430], [0.45, 700, 410, 640, 460, 590, 485], [0.7, 930, 390, 895, 425, 850, 460, 830, 490, 775, 515, 770, 570, 800, 600, 815, 640, 790, 700],
+      [0.6, 1490, 590, 1440, 608, 1380, 590, 1320, 575], [0.35, 1240, 590, 1180, 630, 1110, 690]].map(on(leftX, leftY)),
+    ...[[0.45, 835, 440, 815, 455, 750, 475, 690, 500, 640, 535], [0.5, 1640, 370, 1600, 395, 1550, 430, 1510, 470, 1470, 520], [0.4, 640, 330, 560, 372, 500, 385, 430, 430]].map(on(lowX, lowY)),
+  ],
+  band: [
+    ...[[0.8, 1500, 405, 50, 1450, 430, 60, 1370, 470, 70, 1280, 500, 60, 1200, 530, 45, 1140, 570, 30, 1095, 610, 10]].map(on(leftX, leftY, 1005, 3)),
+    ...[[0.7, 1560, 415, 30, 1480, 455, 45, 1400, 470, 45, 1330, 490, 40, 1290, 515, 30, 1245, 545, 14], [0.4, 815, 455, 18, 750, 478, 24, 690, 502, 20, 640, 540, 10], [0.7, 1700, 215, 22, 1640, 270, 28, 1600, 300, 30, 1570, 322, 28, 1545, 350, 22, 1510, 390, 8]].map(on(lowX, lowY, 742, 3)),
+  ],
+  joints: [0.915, 2.86],
+};
+function veined(s, wide, { thin, band, joints }, flip = false) {
+  const { W, H } = s, k = W / wide, X = (x) => (flip ? wide - x : x) * k, Y = (y) => y * k;
+  // Splits a line again and again and moves the new points, so it breaks like a real vein but keeps its course
+  const rough = (p, amount, r) => { for (let i = 0; i < 4; i++) p = p.flatMap((a, j) => { const b = p[j + 1]; if (!b) return [a]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) * amount; return [a, a.map((v, q) => (v + b[q]) / 2 + (q < 2 ? (r() - 0.5) * l : 0))]; }); return p; };
+  const line = (g, r, p, w, alpha) => { for (let i = 1; i < p.length; i++) { g.globalAlpha = Math.min(1, alpha * (0.35 + r() * 0.8)); g.lineWidth = Math.max(0.55, w * (0.5 + r() * 0.9)); g.beginPath(); g.moveTo(p[i - 1][0], p[i - 1][1]); g.lineTo(p[i][0], p[i][1]); g.stroke(); } };
+  const pts = (q, n) => Array.from({ length: q.length / n }, (_, i) => [X(q[i * n]), Y(q[i * n + 1]), n > 2 ? q[i * n + 2] * k : 0]);
+  const u = k / 427, sharp = s.mask((g, _, __, r) => {
+    for (const [a, ...q] of thin) { const p = rough(pts(q, 2), 0.27, r); line(g, r, p, 1.5 * u, a); for (let i = 6; i < p.length - 4; i += 7 + Math.floor(r() * 9)) { const b = p.slice(i, i + 4).map((c, j) => [c[0] + (r() - 0.5) * 5 * u, c[1] + (j + 1) * 1.6 * u * (r() > 0.5 ? 1 : -1)]); line(g, r, b, 0.8 * u, a * 0.6); } }
+    // Streaks inside the feathered bands, close together along both edges
+    for (const [a, ...q] of band) { const p = pts(q, 3); for (let i = 0; i < 13; i++) { const e = i < 5 ? (i % 2 ? 0.46 : -0.46) + (r() - 0.5) * 0.14 : r() - 0.5, from = i < 5 ? 0 : Math.floor(r() * (p.length - 3)), to = i < 5 ? p.length : from + 3 + Math.floor(r() * 3); const l = p.slice(from, to).map((c, j, all) => { const m = all[Math.min(j + 1, all.length - 1)], n = all[Math.max(j - 1, 0)], d = Math.hypot(m[0] - n[0], m[1] - n[1]) || 1; return [c[0] - ((m[1] - n[1]) / d) * c[2] * e, c[1] + ((m[0] - n[0]) / d) * c[2] * e]; }); if (l.length > 1) line(g, r, rough(l, 0.22, r), (i < 5 ? 1.2 : 0.8) * u, a * (i < 5 ? 0.6 : 0.42)); } }
+  });
+  const halo = s.mask((g, _, __, r) => { for (const [a, ...q] of thin) line(g, r, rough(pts(q, 2), 0.2, r), 7 * u, a * 0.5); }, 3 * u);
+  const cloud = s.mask((g, _, __, r) => { for (const [a, ...q] of band) { const p = rough(pts(q, 3), 0.12, r); for (let i = 1; i < p.length; i++) { g.globalAlpha = a; g.lineWidth = Math.max(1, (p[i][2] + p[i - 1][2]) * 0.42); g.beginPath(); g.moveTo(p[i - 1][0], p[i - 1][1]); g.lineTo(p[i][0], p[i][1]); g.stroke(); } } }, 4 * u);
+  const n = s.noise(Math.round(wide * 3), 3, 4), f = s.noise(Math.round(wide * 16), 14, 3), A = hex('#e2e5e7'), B = hex('#eff1f1'), G = hex('#a9adb0'), S = hex('#beb09a'), K = hex('#89837d');
+  s.each((p) => { s.mix(A, B, n[p]); s.over(G, clamp(cloud[p] * step(0.15, 0.8, f[p]) * 0.6 + halo[p] * 0.4)); s.over(S, clamp(cloud[p] * step(0.45, 0.9, n[p] * 0.5 + f[p] * 0.5) * 0.42 + halo[p] * step(0.5, 0.85, f[p]) * 0.35)); s.over(K, sharp[p] * 0.8); s.put(p, s.c); s.h[p] = 0; s.ro[p] = 0.08 + n[p] * 0.04; });
+  for (const j of joints) { const x = Math.round(X(j)); for (let y = 0; y < H; y++) for (let c = 0; c < 3; c++) s.rgb[(y * W + x) * 4 + c] *= 0.93; }
+}
+
 const recipes = {
   // ---------- stone and tile ----------
   tile(s) {                                                        // Hall1 Tile/tile.jpg
@@ -90,13 +138,10 @@ const recipes = {
     });
     s.grout('#756e66', 0.8, 0.7);
   },
-  marbleWall(s) {                                                  // hall1 kichen area (4): white with grey and sand veins
-    const n = s.noise(4, 4, 4), w = s.noise(3, 3, 4), k = s.cracks(5, { angle: 2.5, len: 40, width: 1.4, wander: 0.6 }), A = hex('#dfe1e3'), B = hex('#f0f1f1'), G = hex('#a4a8ad'), S = hex('#ab9d86');
-    s.each((p, u, v) => {
-      const t = u + v + w[p] * 0.8; s.mix(A, B, n[p]); s.over(G, step(0.82, 1, ridge(t * 1.5)) * step(0.4, 0.8, n[p]) * 0.5); s.over(S, step(0.965, 1, ridge(t * 1.5 + 0.06)) * 0.6 + k[p] * 0.45); s.put(p, s.c);
-      s.h[p] = 0; s.ro[p] = 0.1 + n[p] * 0.05;
-    });
-  },
+  // The kitchen wall tiles. Hob wall: hall1 kichen area (2). Sink wall: (4) and (6). Other pieces use the hob pattern mirrored.
+  marbleHob(s) { veined(s, 2.4, HOB); },
+  marbleWall(s) { veined(s, 2.4, HOB, true); },
+  marbleSink(s) { veined(s, 3.5, SINK); },
   bathMarble(s) {                                                  // bathroom1 (2): pale grey with black cracks
     const n = s.noise(6, 3, 5), f = s.noise(40, 20, 3), k = s.cracks(15, { angle: 0.95, len: 34, reach: 0.014, width: 1.4, wander: 0.75, branch: 0.05 }), kb = s.cracks(8, { angle: 1, width: 7, blur: 5 }), A = hex('#bdbdb8'), B = hex('#dcdcd7'), K = hex('#2c2d30'), G = hex('#8f908e');
     s.each((p) => { s.mix(A, B, n[p]); s.over(G, step(0.5, 1, f[p]) * 0.16 + kb[p] * 0.28); s.over(K, k[p] * 0.85); s.put(p, s.c); s.h[p] = 0; s.ro[p] = 0.09 + n[p] * 0.05; });
